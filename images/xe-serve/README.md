@@ -26,7 +26,9 @@ pinned to the same compute-runtime as `xestrata`.
 
 On first start, if `$XE_SERVE_MODEL_DIR/config.json` is missing, the
 entrypoint downloads the whole `XE_SERVE_MODEL_REPO` snapshot from
-Hugging Face (python3 stdlib only, no HF token). Default repo:
+Hugging Face (python3 stdlib only). Set `XE_SERVE_HF_TOKEN` (or
+`HF_TOKEN`) to send a Bearer token for gated/rate-limited downloads;
+unset/empty sends no auth header. Default repo:
 `SergiioB/Qwen4-35B-A3B-XeBit4` (~20 GiB). Set
 `XE_SERVE_MODEL_REPO=` (empty) to disable downloading and mount a
 pre-downloaded checkpoint instead. The download is skipped entirely
@@ -40,6 +42,8 @@ Everything is an environment variable. Defaults work out of the box.
 - XE_SERVE_MODEL_REPO - Hugging Face repo to download on first start
   (default `SergiioB/Qwen4-35B-A3B-XeBit4`; empty = require a mounted
   checkpoint at XE_SERVE_MODEL_DIR)
+- XE_SERVE_HF_TOKEN / HF_TOKEN - Hugging Face token for the first-start
+  download (default: none; sent as `Authorization: Bearer …` when set)
 - XE_SERVE_MODEL_DIR - checkpoint directory (default `/data/model`)
 - XE_SERVE_HOST / XE_SERVE_PORT - bind address/port (default `0.0.0.0:8000`;
   upstream defaults to `127.0.0.1`, so the entrypoint always passes these)

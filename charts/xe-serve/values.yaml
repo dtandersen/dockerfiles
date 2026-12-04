@@ -7,6 +7,10 @@ xeServe:
   # config.json. Empty disables downloading and requires a
   # pre-populated model volume.
   modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4
+  # Optional Hugging Face token for the first-start download (sent as
+  # Bearer; empty = no auth). Set it in the Helmfile release values,
+  # not here.
+  hfToken: ""
   # Must match persistence.data.mountPath + /model.
   modelDir: /data/model
   host: 0.0.0.0
@@ -90,6 +94,7 @@ workload:
         main:
           env:
             XE_SERVE_MODEL_REPO: "{{ .Values.xeServe.modelRepo }}"
+            XE_SERVE_HF_TOKEN: "{{ .Values.xeServe.hfToken }}"
             XE_SERVE_MODEL_DIR: "{{ .Values.xeServe.modelDir }}"
             XE_SERVE_HOST: "{{ .Values.xeServe.host }}"
             XE_SERVE_PORT: "{{ .Values.xeServe.port }}"

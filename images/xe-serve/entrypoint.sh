@@ -5,7 +5,9 @@
 # config.json) and has no downloader of its own. When XE_SERVE_MODEL_DIR
 # has no config.json yet and XE_SERVE_MODEL_REPO is set, download the
 # whole repo snapshot from Hugging Face with python3's stdlib (no extra
-# dependency). The server itself has no authentication — front it with
+# dependency). XE_SERVE_HF_TOKEN/HF_TOKEN, when set, is sent as a
+# Bearer token (faster/gated HF downloads); when empty, no auth header
+# is sent. The server itself has no authentication — front it with
 # your gateway if it is reachable beyond localhost.
 set -eu
 
@@ -24,7 +26,8 @@ if [ ! -f "${MODEL_DIR}/config.json" ]; then
     exit 1
   fi
   echo "Downloading ${MODEL_REPO} into ${MODEL_DIR} (first start only)..."
-  XE_SERVE_MODEL_REPO="${MODEL_REPO}" XE_SERVE_MODEL_DIR="${MODEL_DIR}" /usr/bin/python3 - <<'EOF'
+  HF_TOKEN="${XE_SERVE_HF_TOKEN:-${HF_TOKEN:-}}"
+  XE_SERVE_MODEL_REPO="${MODEL_REPO}" XE_SERVE_MODEL_DIR="${MODEL_DIR}" XE_SERVE_HF_TOKEN="${HF_TOKEN}" HF_TOKEN="${HF_TOKEN}" /usr/bin/python3 - <<'EOF'
 import json
 import os
 import sys
@@ -33,6 +36,9 @@ import urllib.request
 repo = os.environ["XE_SERVE_MODEL_REPO"]
 dest = os.environ["XE_SERVE_MODEL_DIR"]
 ua = {"User-Agent": "xe-serve-entrypoint/1.0"}
+token = os.environ.get("XE_SERVE_HF_TOKEN") or os.environ.get("HF_TOKEN") or ""
+if token:
+    ua["Authorization"] = f"Bearer {token}"
 
 def get(url):
     req = urllib.request.Request(url, headers=ua)

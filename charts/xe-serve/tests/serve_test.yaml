@@ -9,6 +9,7 @@ tests:
     set:
       xeServe:
         modelRepo: SergiioB/Qwen4-35B-A3B-XeBit3.6m
+        hfToken: test-token
         maxSeq: 16384
         mtpK: 1
         maxConcurrent: 8
@@ -30,6 +31,11 @@ tests:
           content:
             name: XE_SERVE_MODEL_REPO
             value: SergiioB/Qwen4-35B-A3B-XeBit3.6m
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_HF_TOKEN
+            value: test-token
       - contains:
           path: spec.template.spec.containers[0].env
           content:

@@ -38,6 +38,7 @@ image entrypoint as `XE_SERVE_*` env vars):
 ```yaml
 xeServe:
   modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4  # downloaded on first start
+  hfToken: ""                    # optional HF Bearer token for the download
   modelDir: /data/model        # must match persistence.data.mountPath + /model
   maxSeq: 32768
   kvDtype: bf16                # bf16|bf16-shared|int8-shared

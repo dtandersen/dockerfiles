@@ -13,6 +13,10 @@
           "type": "string",
           "description": "Hugging Face repo downloaded on first start when modelDir has no config.json. Empty disables downloading."
         },
+        "hfToken": {
+          "type": "string",
+          "description": "Hugging Face token for the first-start download (sent as Bearer; empty = no auth). Set via Helmfile release values, never in this chart's defaults."
+        },
         "modelDir": {
           "type": "string",
           "description": "Container path for the checkpoint directory; must match persistence.data.mountPath + /model."
