@@ -1,0 +1,129 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dtandersen.github.io/dockerfiles/xe-serve/values.schema.json",
+  "title": "xe-serve",
+  "description": "Configuration for the xe-serve Level Zero inference server chart. In addition to the keys defined here, all values of the TrueCharts 'common' chart (service, ingress, hpa, podOptions, addons, ...) are accepted - see https://truecharts.org/common/",
+  "type": "object",
+  "properties": {
+    "xeServe": {
+      "type": "object",
+      "description": "xe-serve-specific settings (all forwarded to the image entrypoint as XE_SERVE_* env vars).",
+      "properties": {
+        "modelRepo": {
+          "type": "string",
+          "description": "Hugging Face repo downloaded on first start when modelDir has no config.json. Empty disables downloading."
+        },
+        "modelDir": {
+          "type": "string",
+          "description": "Container path for the checkpoint directory; must match persistence.data.mountPath + /model."
+        },
+        "host": {
+          "type": "string",
+          "description": "Bind address. Upstream defaults to 127.0.0.1, so this must stay 0.0.0.0 in a pod."
+        },
+        "port": {
+          "type": "integer",
+          "description": "Container listen port. The image entrypoint always passes this to the server.",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "maxSeq": {
+          "type": "integer",
+          "description": "Context length.",
+          "minimum": 1
+        },
+        "kvDtype": {
+          "type": "string",
+          "description": "KV cache dtype.",
+          "enum": ["bf16", "bf16-shared", "int8-shared"]
+        },
+        "tp": {
+          "type": "integer",
+          "description": "Tensor-parallel size, Qwen4 only.",
+          "minimum": 1
+        },
+        "devices": {
+          "type": "string",
+          "description": "Comma-separated Level Zero device indices. Empty = 0..tp-1."
+        },
+        "maxConcurrent": {
+          "type": "integer",
+          "description": "Continuous-batching slots, Qwen4 only.",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "mtpK": {
+          "type": "integer",
+          "description": "Built-in MTP speculative decode, Qwen4 only (0 = off).",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "suffixDraft": {
+          "type": "integer",
+          "description": "Suffix drafting, Gemma/Llama families (0 = off).",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "dspark": {
+          "type": "integer",
+          "description": "Built-in DSpark, Inkling-2-Mini only (0 = off).",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "prefillChunk": {
+          "type": "integer",
+          "description": "Prefill chunk size, 0 = auto.",
+          "minimum": 0,
+          "maximum": 2048
+        },
+        "device": {
+          "type": "integer",
+          "description": "Level Zero device index.",
+          "minimum": 0
+        },
+        "ngramTable": {
+          "type": "string",
+          "description": "Explicit Qwen4 N-gram table path. Empty = auto-detect in the model dir."
+        },
+        "dflash": {
+          "type": "string",
+          "description": "Qwen4 DFlash-2 drafter directory. Mutually exclusive with mtpK."
+        },
+        "dflashK": {
+          "type": "string",
+          "description": "Qwen4 DFlash-2 K (1..7). Requires dflash."
+        },
+        "dflash2": {
+          "type": "string",
+          "description": "Qwen3.8 DFlash-2 drafter directory."
+        },
+        "dflash2Lmhead": {
+          "type": "string",
+          "description": "Qwen3.8 DFlash-2 C-INT4 lm_head file. Requires dflash2."
+        },
+        "draftK": {
+          "type": "string",
+          "description": "Qwen3.8 DFlash-2 draft K (1..7). Requires dflash2."
+        },
+        "servedModelName": {
+          "type": "string",
+          "description": "Id reported by /v1/models. Empty = model dir name."
+        },
+        "corsOrigin": {
+          "type": "string",
+          "description": "CORS origin. Empty = no CORS headers."
+        },
+        "noThink": {
+          "type": "boolean",
+          "description": "Pass --no-think (default false = thinking mode on)."
+        },
+        "forceSpirv": {
+          "type": "boolean",
+          "description": "Force portable SPIR-V kernels instead of AOT bmg_g21/g31 binaries."
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

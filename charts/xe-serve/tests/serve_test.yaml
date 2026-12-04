@@ -1,0 +1,67 @@
+suite: xe-serve OpenAI server
+release:
+  name: xe-serve
+  namespace: xe-serve
+templates:
+  - common.yaml
+tests:
+  - it: renders the entrypoint env from xeServe values
+    set:
+      xeServe:
+        modelRepo: SergiioB/Qwen4-35B-A3B-XeBit3.6m
+        maxSeq: 16384
+        mtpK: 1
+        maxConcurrent: 8
+        noThink: true
+    # helm-unittest 1.2.1 numbers documents in reverse template order:
+    # 0=Deployment, 1=Service, 2=PVC. isKind guards fail loudly if that changes.
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.containers[0].command[0]
+          value: /entrypoint.sh
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/dtandersen/xe-serve:0.3.4
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_MODEL_REPO
+            value: SergiioB/Qwen4-35B-A3B-XeBit3.6m
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_MAX_SEQ
+            value: "16384"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_MTP_K
+            value: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_MAX_CONCURRENT
+            value: "8"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_NO_THINK
+            value: "1"
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /health
+
+  - it: serves Service port 80 to targetPort 8000
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: Service
+      - equal:
+          path: spec.ports[0].port
+          value: 80
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 8000

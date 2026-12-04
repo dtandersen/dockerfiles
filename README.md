@@ -13,6 +13,7 @@ chart index by CI.
 - [images/forgejo-runner](images/forgejo-runner/) — Forgejo Actions runner that stays up as a daemon.
 - [images/hl2270dw-ipp-bridge](images/hl2270dw-ipp-bridge/) — CUPS IPP-Everywhere bridge for Brother HL-2270DW (Windows Protected Print).
 - [images/valheim](images/valheim/) — Valheim dedicated server, installed and updated with SteamCMD.
+- [images/xe-serve](images/xe-serve/) — Native Level Zero C++ LLM server for Intel Arc Xe2 (SergiioB/xe-serve, built from source).
 - [images/stationeers](images/stationeers/) — Stationeers dedicated server, installed and updated with SteamCMD.
 
 Build one from the repo root, for example with
@@ -29,6 +30,7 @@ Build one from the repo root, for example with
 - [charts/vllm](charts/vllm/) — vLLM OpenAI-compatible server.
 - [charts/vllm-xe](charts/vllm-xe/) — vLLM on Intel GPUs.
 - [charts/xestrata](charts/xestrata/) — XeStrata AI chat.
+- [charts/xe-serve](charts/xe-serve/) — xe-serve deployment (Intel Arc Xe2).
 
 ```
 helm repo add dtandersen https://dtandersen.github.io/dockerfiles

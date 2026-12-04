@@ -1,0 +1,116 @@
+# xe-serve
+
+[xe-serve](https://github.com/SergiioB/xe-serve) is a native Level-Zero
+C++20 LLM inference server for Intel Arc Xe2 GPUs (B50/B60/B65/B70):
+single binary, zero Python runtime, OpenAI-compatible HTTP/SSE API. It
+runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`) of
+Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B
+(plus native NVFP4/MXFP8 Inkling-2-Mini). It is **not** related to
+[xestrata](../xestrata/); the two projects are independent. GGUF and
+raw BF16 checkpoints are rejected fail-closed — use llama.cpp or vLLM
+XPU for those.
+
+Upstream publishes no container image and no binary; this image builds
+the server from source in a multi-stage build and ships the binary
+plus the SHA256-verified prebuilt kernel pack (AOT `bmg_g21` +
+`bmg_g31` + portable SPIR-V) with the Intel Level Zero userspace
+pinned to the same compute-runtime as `xestrata`.
+
+## Volumes
+
+- /data - model storage. The checkpoint goes in `$XE_SERVE_MODEL_DIR`
+  (default `/data/model`): `config.json` + safetensors shards + the
+  Qwen4 N-gram table, i.e. a plain Hugging Face repo snapshot.
+
+## Model
+
+On first start, if `$XE_SERVE_MODEL_DIR/config.json` is missing, the
+entrypoint downloads the whole `XE_SERVE_MODEL_REPO` snapshot from
+Hugging Face (python3 stdlib only, no HF token). Default repo:
+`SergiioB/Qwen4-35B-A3B-XeBit4` (~20 GiB). Set
+`XE_SERVE_MODEL_REPO=` (empty) to disable downloading and mount a
+pre-downloaded checkpoint instead. The download is skipped entirely
+when `config.json` already exists, so a populated volume never
+re-downloads.
+
+## Settings
+
+Everything is an environment variable. Defaults work out of the box.
+
+- XE_SERVE_MODEL_REPO - Hugging Face repo to download on first start
+  (default `SergiioB/Qwen4-35B-A3B-XeBit4`; empty = require a mounted
+  checkpoint at XE_SERVE_MODEL_DIR)
+- XE_SERVE_MODEL_DIR - checkpoint directory (default `/data/model`)
+- XE_SERVE_HOST / XE_SERVE_PORT - bind address/port (default `0.0.0.0:8000`;
+  upstream defaults to `127.0.0.1`, so the entrypoint always passes these)
+- XE_SERVE_MAX_SEQ - context length (default 32768)
+- XE_SERVE_KV_DTYPE - `bf16|bf16-shared|int8-shared` (default `bf16`;
+  Qwen4 and TP>1 accept `bf16` only)
+- XE_SERVE_TP - tensor-parallel size, Qwen4 only (default 1; needs one
+  GPU per rank and `XE_SERVE_DEVICES` if ranks are not `0..TP-1`)
+- XE_SERVE_DEVICES - comma-separated Level Zero device indices
+- XE_SERVE_MAX_CONCURRENT - continuous-batching slots, Qwen4 only,
+  1..8 (default 1; `--dflash` needs 1)
+- XE_SERVE_MTP_K - built-in MTP speculative decode, Qwen4 only, 0..7
+  (default 0 = off; the Qwen4 recipe uses 1)
+- XE_SERVE_SUFFIX_DRAFT - suffix drafting, Gemma/Llama families, 0..7
+- XE_SERVE_DSPARK - built-in DSpark, Inkling-2-Mini only, 0..7
+- XE_SERVE_PREFILL_CHUNK - prefill chunk size, 0 = auto (default 0;
+  >128 is Qwen4-only)
+- XE_SERVE_DEVICE - device index (default 0)
+- XE_SERVE_NGRAM_TABLE - explicit Qwen4 N-gram table path (default:
+  auto-detected inside the model dir)
+- XE_SERVE_DFLASH / XE_SERVE_DFLASH_K - Qwen4 DFlash-2 drafter dir / K
+  (1..7; mutually exclusive with `--mtp-k`)
+- XE_SERVE_DFLASH2 / XE_SERVE_DFLASH2_LMHEAD / XE_SERVE_DRAFT_K -
+  Qwen3.8 DFlash-2 drafter dir, C-INT4 lm_head, draft K (1..7)
+- XE_SERVE_SERVED_MODEL_NAME - id reported by `/v1/models`
+- XE_SERVE_CORS_ORIGIN - CORS origin (default: none, matching upstream)
+- XE_SERVE_NO_THINK - pass `--no-think` (default 0; thinking mode is
+  upstream's default and shows up as `reasoning_content`)
+- XE_SERVE_FORCE_SPIRV - force the portable SPIR-V kernels instead of
+  the AOT `bmg_g21`/`bmg_g31` binaries (default 0)
+
+The server has **no authentication**. Keep it on localhost or a
+private network, or front it with an authenticating gateway.
+
+## Ports
+
+OpenAI-compatible API on port 8000: `GET /health`, `GET /v1/models`,
+`POST /v1/chat/completions`, `POST /v1/completions` (SSE streaming
+supported).
+
+## Example
+
+```sh
+docker run -d --name xe-serve --device /dev/dri \
+  -p 8000:8000 \
+  -v xe-serve-data:/data \
+  -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
+  -e XE_SERVE_MTP_K=1 -e XE_SERVE_MAX_CONCURRENT=8 \
+  ghcr.io/dtandersen/xe-serve:0.3.4
+```
+
+First start downloads the checkpoint (~20 GiB for XeBit4), then
+serves it. Chat at http://localhost:8000, or point any
+OpenAI-compatible app at http://localhost:8000/v1. On the host the
+process needs access to `/dev/dri` (render group / `--device`).
+
+## Building
+
+From the repo root:
+
+```sh
+docker buildx build ./images/xe-serve -t xe-serve:local \
+  --build-arg XE_SERVE_REF=v0.3.4
+```
+
+Build args:
+
+- XE_SERVE_REF - upstream release tag to build (default `v0.3.4`).
+  Tag pushes to this repo build that release; see
+  `.github/workflows/xe-serve.yaml`.
+- XE_SERVE_KERNELS_SHA256 - SHA256 of the prebuilt kernel pack
+  `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the `v0.3.4`
+  pack). A new upstream release needs its pack's hash here.
+- UBUNTU_RELEASE - base image release (default `26.04`).

@@ -1,0 +1,133 @@
+# Default values for the xe-serve chart.
+# Model reference (XeBit checkpoints):
+# https://github.com/SergiioB/xe-serve#what-models-can-xe-serve-run
+
+xeServe:
+  # Hugging Face repo downloaded on first start when modelDir has no
+  # config.json. Empty disables downloading and requires a
+  # pre-populated model volume.
+  modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4
+  # Must match persistence.data.mountPath + /model.
+  modelDir: /data/model
+  host: 0.0.0.0
+  # The image always listens on 8000; there is no port override.
+  port: 8000
+  # Context length. Raising it costs VRAM (KV cache + state).
+  maxSeq: 32768
+  # bf16|bf16-shared|int8-shared. Qwen4 and tp > 1 accept bf16 only.
+  kvDtype: bf16
+  # Tensor-parallel size, Qwen4 only. Needs one GPU per rank.
+  tp: 1
+  # Comma-separated device indices, e.g. "0,1". Empty = 0..tp-1.
+  devices: ""
+  # Continuous-batching slots, Qwen4 only, 1..8. --dflash needs 1.
+  maxConcurrent: 1
+  # Built-in MTP speculative decode, Qwen4 only, 0..7 (0 = off).
+  mtpK: 0
+  # Suffix drafting, Gemma/Llama families, 0..7 (0 = off).
+  suffixDraft: 0
+  # Built-in DSpark, Inkling-2-Mini only, 0..7 (0 = off).
+  dspark: 0
+  # Prefill chunk size, 0 = auto. >128 is Qwen4-only.
+  prefillChunk: 0
+  # Level Zero device index.
+  device: 0
+  # Optional explicit Qwen4 N-gram table path. Empty = auto-detect
+  # inside the model directory.
+  ngramTable: ""
+  # Optional Qwen4 DFlash-2 drafter directory (mutually exclusive
+  # with mtpK) and its K (1..7).
+  dflash: ""
+  dflashK: ""
+  # Optional Qwen3.8 DFlash-2 drafter directory, C-INT4 lm_head file,
+  # and draft K (1..7).
+  dflash2: ""
+  dflash2Lmhead: ""
+  draftK: ""
+  # Optional id reported by /v1/models. Empty = model dir name.
+  servedModelName: ""
+  # Optional CORS origin. Empty = no CORS headers (upstream default).
+  corsOrigin: ""
+  # Pass --no-think. Default (false) = thinking mode on.
+  noThink: false
+  # Force the portable SPIR-V kernels instead of the AOT bmg_g21/g31
+  # binaries.
+  forceSpirv: false
+
+image:
+  repository: ghcr.io/dtandersen/xe-serve
+  tag: "0.3.4"
+  pullPolicy: IfNotPresent
+
+persistence:
+  data:
+    enabled: true
+    mountPath: /data
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 32Gi
+    gpu.intel.com/xe: 1
+  limits:
+    memory: 32Gi
+    gpu.intel.com/xe: 1
+
+service:
+  main:
+    ports:
+      main:
+        port: 80
+        # The image always listens on 8000; there is no port override.
+        targetPort: 8000
+
+workload:
+  main:
+    replicas: 1
+    strategy: Recreate
+    podSpec:
+      containers:
+        main:
+          env:
+            XE_SERVE_MODEL_REPO: "{{ .Values.xeServe.modelRepo }}"
+            XE_SERVE_MODEL_DIR: "{{ .Values.xeServe.modelDir }}"
+            XE_SERVE_HOST: "{{ .Values.xeServe.host }}"
+            XE_SERVE_PORT: "{{ .Values.xeServe.port }}"
+            XE_SERVE_MAX_SEQ: "{{ .Values.xeServe.maxSeq }}"
+            XE_SERVE_KV_DTYPE: "{{ .Values.xeServe.kvDtype }}"
+            XE_SERVE_TP: "{{ .Values.xeServe.tp }}"
+            XE_SERVE_DEVICES: "{{ .Values.xeServe.devices }}"
+            XE_SERVE_MAX_CONCURRENT: "{{ .Values.xeServe.maxConcurrent }}"
+            XE_SERVE_MTP_K: "{{ .Values.xeServe.mtpK }}"
+            XE_SERVE_SUFFIX_DRAFT: "{{ .Values.xeServe.suffixDraft }}"
+            XE_SERVE_DSPARK: "{{ .Values.xeServe.dspark }}"
+            XE_SERVE_PREFILL_CHUNK: "{{ .Values.xeServe.prefillChunk }}"
+            XE_SERVE_DEVICE: "{{ .Values.xeServe.device }}"
+            XE_SERVE_NGRAM_TABLE: "{{ .Values.xeServe.ngramTable }}"
+            XE_SERVE_DFLASH: "{{ .Values.xeServe.dflash }}"
+            XE_SERVE_DFLASH_K: "{{ .Values.xeServe.dflashK }}"
+            XE_SERVE_DFLASH2: "{{ .Values.xeServe.dflash2 }}"
+            XE_SERVE_DFLASH2_LMHEAD: "{{ .Values.xeServe.dflash2Lmhead }}"
+            XE_SERVE_DRAFT_K: "{{ .Values.xeServe.draftK }}"
+            XE_SERVE_SERVED_MODEL_NAME: "{{ .Values.xeServe.servedModelName }}"
+            XE_SERVE_CORS_ORIGIN: "{{ .Values.xeServe.corsOrigin }}"
+            XE_SERVE_NO_THINK: "{{ if .Values.xeServe.noThink }}1{{ else }}0{{ end }}"
+            XE_SERVE_FORCE_SPIRV: "{{ if .Values.xeServe.forceSpirv }}1{{ else }}0{{ end }}"
+          command:
+            - /entrypoint.sh
+          probes:
+            liveness:
+              path: /health
+              spec:
+                initialDelaySeconds: 60
+                periodSeconds: 10
+                failureThreshold: 3
+            readiness:
+              path: /health
+              spec:
+                failureThreshold: 360
+            startup:
+              path: /health
+              spec:
+                periodSeconds: 15
+                failureThreshold: 480

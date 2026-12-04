@@ -1,0 +1,98 @@
+# xe-serve
+
+Helm chart for deploying [xe-serve](https://github.com/SergiioB/xe-serve),
+a native Level-Zero C++20 LLM inference server for Intel Arc Xe2 GPUs
+with an OpenAI-compatible API. It is built on the TrueCharts
+[`common`](https://truecharts.org/common/) library chart.
+
+xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`) of
+Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B, plus
+native NVFP4/MXFP8 Inkling-2-Mini. It is unrelated to
+[xestrata](../xestrata/) — the two projects are independent. GGUF and
+raw BF16 checkpoints are rejected fail-closed; use llama.cpp or vLLM
+XPU for those.
+
+## Image
+
+Upstream publishes source and a kernel pack only — there is **no
+upstream container image and no prebuilt binary**. The image lives in
+the dockerfiles repo at `images/xe-serve/`: a multi-stage build that
+compiles the server with CMake and ships the binary plus the
+SHA256-verified prebuilt kernel pack (AOT `bmg_g21` + `bmg_g31` +
+portable SPIR-V) and the Intel Level Zero userspace (pinned to the
+same compute-runtime as `xestrata`). The build workflow tags by
+branch (`main`) and commit SHA; upstream releases are selected by
+the Dockerfile `XE_SERVE_REF` build arg, and a release tag
+(`xe-serve-v0.3.4`) publishes image tag `0.3.4`. `appVersion` in
+`Chart.yaml` and the default `image.tag` track that release.
+
+```text
+ghcr.io/dtandersen/xe-serve:0.3.4
+```
+
+## Values
+
+The server is configured under `xeServe` (all values forward to the
+image entrypoint as `XE_SERVE_*` env vars):
+
+```yaml
+xeServe:
+  modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4  # downloaded on first start
+  modelDir: /data/model        # must match persistence.data.mountPath + /model
+  maxSeq: 32768
+  kvDtype: bf16                # bf16|bf16-shared|int8-shared
+  tp: 1                        # Qwen4 only; one GPU per rank
+  maxConcurrent: 1             # Qwen4 only, 1..8
+  mtpK: 0                      # Qwen4 MTP speculative decode, 0..7
+```
+
+`modelRepo` is downloaded into the `data` volume on first start
+whenever `modelDir/config.json` is missing (a ~20 GiB download for
+XeBit4, skipped afterwards). Set it empty to mount a pre-downloaded
+checkpoint instead. The server always listens on container port
+`8000` — there is no port override — and the Service maps port `80`
+to it (`/v1` is the OpenAI-compatible base URL, `/health` is the
+probe endpoint). The server has **no authentication**; keep it on a
+private network or front it with an authenticating gateway. The
+startup probe allows ~2 hours to cover the first-start download.
+
+GPU, memory, and placement defaults target a single B70 (32 GB):
+
+```yaml
+resources:
+  requests:
+    cpu: 100m
+    memory: 32Gi
+    gpu.intel.com/xe: 1
+  limits:
+    memory: 32Gi
+    gpu.intel.com/xe: 1
+```
+
+The Qwen4 XeBit4 recipe (MTP + batching) sets `mtpK: 1` and
+`maxConcurrent: 8` and needs ~22 GiB of VRAM; `tp: 2` needs two
+GPUs (`gpu.intel.com/xe: 2`) and the `bf16` KV dtype. All other
+values are supplied by the TrueCharts common chart (see its
+[documentation](https://truecharts.org/common/) for `persistence`,
+`service`, `ingress`, `certificate`, `extraTpl`, and security
+contexts). The full `XE_SERVE_*` env list lives in
+[images/xe-serve/README.md](../images/xe-serve/README.md).
+
+## Helmfile
+
+The chart is intended to be configured through Helmfile values:
+
+```yaml
+releases:
+  - name: xe-serve
+    chart: ../dockerfiles/charts/xe-serve
+    namespace: xe-serve
+    values:
+      - releases/xe-serve/values.yaml
+```
+
+## Upstream
+
+- xe-serve: <https://github.com/SergiioB/xe-serve>
+- Qwen4-35B-A3B XeBit4: <https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4>
+- TrueCharts common: <https://truecharts.org/common/>
