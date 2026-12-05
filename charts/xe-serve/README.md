@@ -23,11 +23,11 @@ portable SPIR-V) and the Intel Level Zero userspace (pinned to the
 same compute-runtime as `xestrata`). The build workflow tags by
 branch (`main`) and commit SHA; upstream releases are selected by
 the Dockerfile `XE_SERVE_REF` build arg, and a release tag
-(`xe-serve-v0.4.0`) publishes image tag `0.4.0`. `appVersion` in
+(`xe-serve-v0.4.1`) publishes image tag `0.4.1`. `appVersion` in
 `Chart.yaml` and the default `image.tag` track that release.
 
 ```text
-ghcr.io/dtandersen/xe-serve:0.4.0
+ghcr.io/dtandersen/xe-serve:0.4.1
 ```
 
 ## Values

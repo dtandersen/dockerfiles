@@ -6,9 +6,9 @@
 # userspace (same pinned compute-runtime as images/xestrata).
 
 ARG UBUNTU_RELEASE=26.04
-# Upstream release tag, e.g. v0.4.0. The kernel pack asset is named
+# Upstream release tag, e.g. v0.4.1. The kernel pack asset is named
 # xe-serve-kernels-<tag>.tar.gz and its SHA256 is pinned below.
-ARG XE_SERVE_REF=v0.4.0
+ARG XE_SERVE_REF=v0.4.1
 ARG XE_SERVE_KERNELS_SHA256=477db01313a82644eec0128a982aa076fd3999ba90f8580e1adb8a59ecf51b40
 
 FROM ubuntu:${UBUNTU_RELEASE} AS build
