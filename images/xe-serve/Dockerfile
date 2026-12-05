@@ -6,10 +6,10 @@
 # userspace (same pinned compute-runtime as images/xestrata).
 
 ARG UBUNTU_RELEASE=26.04
-# Upstream release tag, e.g. v0.3.4. The kernel pack asset is named
+# Upstream release tag, e.g. v0.4.0. The kernel pack asset is named
 # xe-serve-kernels-<tag>.tar.gz and its SHA256 is pinned below.
-ARG XE_SERVE_REF=v0.3.4
-ARG XE_SERVE_KERNELS_SHA256=dd135d69c22fd82d215c10ac24af3e6f99a6f8b803169f16b6bab94c8424db6b
+ARG XE_SERVE_REF=v0.4.0
+ARG XE_SERVE_KERNELS_SHA256=477db01313a82644eec0128a982aa076fd3999ba90f8580e1adb8a59ecf51b40
 
 FROM ubuntu:${UBUNTU_RELEASE} AS build
 ARG XE_SERVE_REF
@@ -32,6 +32,7 @@ RUN curl -fsSL "https://github.com/SergiioB/xe-serve/archive/refs/tags/${XE_SERV
     && rm /tmp/kernels.tar.gz \
     && test -f kernels/xe2_ops_bmg_g31.bin \
     && test -f kernels/xe2_ops.spv \
+    && test -f kernels/qwen4_dflash2_decode128_bmg_g31.bin \
     && cmake -B build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build -j"$(nproc)" \
     && ./build/xe-serve --version
