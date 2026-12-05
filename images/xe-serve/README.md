@@ -92,7 +92,7 @@ docker run -d --name xe-serve --device /dev/dri \
   -v xe-serve-data:/data \
   -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
   -e XE_SERVE_MTP_K=1 -e XE_SERVE_MAX_CONCURRENT=8 \
-  ghcr.io/dtandersen/xe-serve:0.4.1
+  ghcr.io/dtandersen/xe-serve:0.4.2
 ```
 
 First start downloads the checkpoint (~20 GiB for XeBit4), then
@@ -106,15 +106,15 @@ From the repo root:
 
 ```sh
 docker buildx build ./images/xe-serve -t xe-serve:local \
-  --build-arg XE_SERVE_REF=v0.4.1
+  --build-arg XE_SERVE_REF=v0.4.2
 ```
 
 Build args:
 
-- XE_SERVE_REF - upstream release tag to build (default `v0.4.1`).
+- XE_SERVE_REF - upstream release tag to build (default `v0.4.2`).
   Tag pushes to this repo build that release; see
   `.github/workflows/xe-serve.yaml`.
 - XE_SERVE_KERNELS_SHA256 - SHA256 of the prebuilt kernel pack
-  `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the `v0.4.1`
+  `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the `v0.4.2`
   pack). A new upstream release needs its pack's hash here.
 - UBUNTU_RELEASE - base image release (default `26.04`).
