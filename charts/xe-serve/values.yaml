@@ -35,8 +35,17 @@ xeServe:
   moeHostGb: ""
   # Tensor-parallel size, Qwen4 only. Needs one GPU per rank.
   tp: 1
-  # Comma-separated device indices, e.g. "0,1". Empty = 0..tp-1.
+  # Comma-separated Level Zero device indices, e.g. "0,1". Empty = 0..tp-1.
+  # "all" expands to every visible GPU and alone implies --pp auto.
   devices: ""
+  # Pipeline parallelism, Qwen4 MoE only (v0.7.0+): N stages on N GPUs
+  # (1..8) or "auto" for the zero-config topology planner.
+  # Empty = off (single engine). Upstream rejects tp > 1, loop,
+  # dflash, and mtp-k > 0 with pp — leave off on a single B70.
+  pp: ""
+  # Custom pipeline split: first layer of stages 1..N-1.
+  # Requires numeric pp >= 2 (the planner computes it for auto).
+  ppSplit: ""
   # Continuous-batching slots, Qwen4 only, 1..8. --dflash needs 1.
   maxConcurrent: 1
   # Built-in MTP speculative decode, Qwen4 only, 0..7 (0 = off).
@@ -47,6 +56,10 @@ xeServe:
   dspark: 0
   # Prefill chunk size, 0 = auto. >128 is Qwen4-only.
   prefillChunk: 0
+  # Decode steps between two prefill chunks while slots are answering
+  # (v0.7.0+, 1..64; empty = server default 1 = strict alternation).
+  # Values > 1 need maxConcurrent >= 2.
+  decodeStepsPerPrefill: ""
   # Level Zero device index.
   device: 0
   # Optional explicit Qwen4 N-gram table path. Empty = auto-detect
@@ -103,7 +116,7 @@ xeServe:
 
 image:
   repository: ghcr.io/dtandersen/xe-serve
-  tag: "0.6.0"
+  tag: "0.7.0"
   pullPolicy: IfNotPresent
 
 persistence:
@@ -150,11 +163,14 @@ workload:
             XE_SERVE_MOE_HOST_GB: "{{ .Values.xeServe.moeHostGb }}"
             XE_SERVE_TP: "{{ .Values.xeServe.tp }}"
             XE_SERVE_DEVICES: "{{ .Values.xeServe.devices }}"
+            XE_SERVE_PP: "{{ .Values.xeServe.pp }}"
+            XE_SERVE_PP_SPLIT: "{{ .Values.xeServe.ppSplit }}"
             XE_SERVE_MAX_CONCURRENT: "{{ .Values.xeServe.maxConcurrent }}"
             XE_SERVE_MTP_K: "{{ .Values.xeServe.mtpK }}"
             XE_SERVE_SUFFIX_DRAFT: "{{ .Values.xeServe.suffixDraft }}"
             XE_SERVE_DSPARK: "{{ .Values.xeServe.dspark }}"
             XE_SERVE_PREFILL_CHUNK: "{{ .Values.xeServe.prefillChunk }}"
+            XE_SERVE_DECODE_STEPS_PER_PREFILL: "{{ .Values.xeServe.decodeStepsPerPrefill }}"
             XE_SERVE_DEVICE: "{{ .Values.xeServe.device }}"
             XE_SERVE_NGRAM_TABLE: "{{ .Values.xeServe.ngramTable }}"
             XE_SERVE_DFLASH: "{{ .Values.xeServe.dflash }}"

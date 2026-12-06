@@ -25,7 +25,7 @@ tests:
           value: /entrypoint.sh
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/dtandersen/xe-serve:0.6.0
+          value: ghcr.io/dtandersen/xe-serve:0.7.0
       - contains:
           path: spec.template.spec.containers[0].env
           content:
@@ -56,6 +56,16 @@ tests:
           content:
             name: XE_SERVE_NO_THINK
             value: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_PP
+            value: ""
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: XE_SERVE_DECODE_STEPS_PER_PREFILL
+            value: ""
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet.path
           value: /health

@@ -74,7 +74,15 @@
         },
         "devices": {
           "type": "string",
-          "description": "Comma-separated Level Zero device indices. Empty = 0..tp-1."
+          "description": "Comma-separated Level Zero device indices. Empty = 0..tp-1. 'all' expands to every visible GPU and alone implies --pp auto."
+        },
+        "pp": {
+          "type": "string",
+          "description": "Pipeline parallelism, Qwen4 MoE only (v0.7.0+): 1..8 or 'auto'. Empty = off (single engine). Rejects tp > 1, loop, dflash, mtp-k > 0."
+        },
+        "ppSplit": {
+          "type": "string",
+          "description": "Custom pipeline split: first layer of stages 1..N-1 (v0.7.0+). Requires numeric pp >= 2."
         },
         "maxConcurrent": {
           "type": "integer",
@@ -105,6 +113,10 @@
           "description": "Prefill chunk size, 0 = auto.",
           "minimum": 0,
           "maximum": 2048
+        },
+        "decodeStepsPerPrefill": {
+          "type": "string",
+          "description": "Decode steps between two prefill chunks (v0.7.0+): 1..64, empty = server default 1. Values > 1 need maxConcurrent >= 2."
         },
         "device": {
           "type": "integer",

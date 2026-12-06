@@ -6,15 +6,14 @@
 # userspace (same pinned compute-runtime as images/xestrata).
 
 ARG UBUNTU_RELEASE=26.04
-# Upstream release tag, e.g. v0.6.0. The kernel pack asset is named
+# Upstream release tag, e.g. v0.7.0. The kernel pack asset is named
 # xe-serve-kernels-<tag>.tar.gz and its SHA256 is pinned below.
-# v0.6.0 ships 19 kernel modules (incl. qwen4_i8_tiers,
-# qwen4_loop and qwen4_vision packs); it changed the kernel ABI of
-# qwen4_moe_reduce_add_shared_bf16 (6 -> 7 args), so a v0.6.0 binary
-# against a stale v0.5.x kernel pack is rejected by the versioned
-# v0.6.0-abi2 stamp and fails kernel symbol lookup at model load.
-ARG XE_SERVE_REF=v0.6.0
-ARG XE_SERVE_KERNELS_SHA256=f84615b84094b174e87df2e8484cf459d35fd82d9ad54dbbd406110696a2686e
+# v0.7.0 removes the dead v1 qwen4_qsa_xmx_prefill kernel (101 -> 100
+# kernels, 57 files across 19 modules) and updates the QSA (GQA > 8),
+# PLE (2560), and i8-tier kernels, so a v0.6.0 pack is ABI-incompatible
+# and rejected by the versioned v0.7.0-abi1 stamp at model load.
+ARG XE_SERVE_REF=v0.7.0
+ARG XE_SERVE_KERNELS_SHA256=343a92430a1207faea6a4e261ee70d6aa6d9198eb0068207df0f4f706529052c
 
 FROM ubuntu:${UBUNTU_RELEASE} AS build
 ARG XE_SERVE_REF
@@ -37,11 +36,13 @@ RUN curl -fsSL "https://github.com/SergiioB/xe-serve/archive/refs/tags/${XE_SERV
     && rm /tmp/kernels.tar.gz \
     && test -f kernels/xe2_ops_bmg_g31.bin \
     && test -f kernels/xe2_ops.spv \
-    && test -f kernels/qwen4_dflash2_decode128_bmg_g31.bin \
+    && test -f kernels/qwen4_ops_bmg_g31.bin \
+    && test -f kernels/qwen4_moe_kernels_bmg_g31.bin \
     && test -f kernels/qwen4_i8_tiers_bmg_g31.bin \
     && test -f kernels/qwen4_loop_bmg_g31.bin \
     && test -f kernels/qwen4_vision_bmg_g31.bin \
-    && test -f kernels/qwen4_moe_kernels_bmg_g31.bin \
+    && test -f kernels/xebit3_kernels_bmg_g31.bin \
+    && test -f kernels/qwen4_dflash2_decode128_bmg_g31.bin \
     && cmake -B build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build -j"$(nproc)" \
     && ./build/xe-serve --version

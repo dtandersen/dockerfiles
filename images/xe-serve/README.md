@@ -46,7 +46,7 @@ to pre-fetch a checkpoint, e.g.:
 ```sh
 docker run --rm --entrypoint /opt/xe-serve/download-model.py \
   -v xe-serve-data:/data -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
-  ghcr.io/dtandersen/xe-serve:0.6.0
+  ghcr.io/dtandersen/xe-serve:0.7.0
 ```
 
 Set `XE_SERVE_HF_TOKEN` (or
@@ -81,7 +81,13 @@ Everything is an environment variable. Defaults work out of the box.
   `global|per-layer|rrip`, host `GiB|auto`; tp1 only, not with `--loop`; only useful below ~19 GiB total)
 - XE_SERVE_TP - tensor-parallel size, Qwen4 only (default 1; needs one
   GPU per rank and `XE_SERVE_DEVICES` if ranks are not `0..TP-1`)
-- XE_SERVE_DEVICES - comma-separated Level Zero device indices
+- XE_SERVE_DEVICES - comma-separated Level Zero device indices, or
+  `all` for every visible GPU (`all` alone implies `--pp auto`)
+- XE_SERVE_PP - pipeline parallelism, Qwen4 MoE only (default: empty =
+  off, i.e. `--pp 1`; `1..8` or `auto` for the zero-config topology
+  planner; rejects `--tp` > 1, `--loop`, `--dflash`, and `--mtp-k` > 0)
+- XE_SERVE_PP_SPLIT - custom pipeline split, first layer of stages
+  1..N-1 (default: empty = balanced split; requires numeric PP >= 2)
 - XE_SERVE_MAX_CONCURRENT - continuous-batching slots, Qwen4 only,
   1..8 (default 1; `--dflash` needs 1)
 - XE_SERVE_MTP_K - built-in MTP speculative decode, Qwen4 only, 0..7
@@ -90,6 +96,9 @@ Everything is an environment variable. Defaults work out of the box.
 - XE_SERVE_DSPARK - built-in DSpark, Inkling-2-Mini only, 0..7
 - XE_SERVE_PREFILL_CHUNK - prefill chunk size, 0 = auto (default 0;
   >128 is Qwen4-only)
+- XE_SERVE_DECODE_STEPS_PER_PREFILL - decode steps between two prefill
+  chunks while slots are answering (default: empty = server default 1
+  = strict alternation; 1..64, values > 1 need MAX_CONCURRENT >= 2)
 - XE_SERVE_DEVICE - device index (default 0)
 - XE_SERVE_NGRAM_TABLE - explicit Qwen4 N-gram table path (default:
   auto-detected inside the model dir)
@@ -114,7 +123,8 @@ Everything is an environment variable. Defaults work out of the box.
   seconds (default: empty = server default 30; `0` disables)
 - XE_SERVE_PREFIX_CACHE_MB / XE_SERVE_NO_PREFIX_CACHE - hybrid
   prefix-cache budget / disable (default: empty/0 = auto;
-  mutually exclusive)
+  mutually exclusive; v0.7.0 fixes the cold-run / Tier-2 parity bug,
+  so the default cache is now parity-clean)
 - XE_SERVE_BF16_HC / XE_SERVE_BF16_HEAD - legacy BF16
   hyper-connections / lm_head overrides (default 0 = the new
   lossless W8A16 defaults)
@@ -143,7 +153,7 @@ docker run -d --name xe-serve --device /dev/dri \
   -v xe-serve-data:/data \
   -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
   -e XE_SERVE_MTP_K=1 -e XE_SERVE_MAX_CONCURRENT=8 \
-  ghcr.io/dtandersen/xe-serve:0.6.0
+  ghcr.io/dtandersen/xe-serve:0.7.0
 ```
 
 First start downloads any missing checkpoint files (~20 GiB for
@@ -158,16 +168,17 @@ From the repo root:
 
 ```sh
 docker buildx build ./images/xe-serve -t xe-serve:local \
-  --build-arg XE_SERVE_REF=v0.6.0
+  --build-arg XE_SERVE_REF=v0.7.0
 ```
 
 Build args:
 
-- XE_SERVE_REF - upstream release tag to build (default `v0.6.0`).
+- XE_SERVE_REF - upstream release tag to build (default `v0.7.0`).
   Tag pushes to this repo build that release; see
   `.github/workflows/xe-serve.yaml`.
 - XE_SERVE_KERNELS_SHA256 - SHA256 of the prebuilt 19-module kernel
   pack `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the
-  `v0.6.0` pack). A new upstream release needs its pack's hash here.
-  v0.6.0 changed the kernel ABI, so the binary and pack must match.
+  `v0.7.0` pack). A new upstream release needs its pack's hash here.
+  v0.7.0 changed the kernel ABI again (dead `qwen4_qsa_xmx_prefill`
+  removed, 101 → 100 kernels), so the binary and pack must match.
 - UBUNTU_RELEASE - base image release (default `26.04`).
