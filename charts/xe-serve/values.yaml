@@ -49,16 +49,14 @@ xeServe:
   dflash2Lmhead: ""
   draftK: ""
   # Optional experimental Looped-Qwen4 adapter (v0.5.0+). Values:
-  # "" = off, "1" = bare --loop (requires the add-on installed beside
-  # the model or under XE_SERVE_ADDONS), or an explicit adapter path.
+  # "" = off, otherwise an explicit adapter path passed to --loop.
   # Requires maxConcurrent 1 when loopDepth > 1. v0.5.0-only flag.
   loop: ""
   # Looped-Qwen4 depth 1..3. Empty = bundle default (3). Requires loop.
   loopDepth: ""
   # Native Qwen4 vision (v0.5.0+). Values: "" = auto (load the
   # qwen4_vision.safetensors bundled in the checkpoint when present,
-  # ~1 GiB VRAM), "1" = --vision, "0" = --no-vision, or an explicit
-  # vision weights path.
+  # ~1 GiB VRAM), "1" = --vision, "0" = --no-vision.
   vision: ""
   # Optional Bearer API key (--api-key). Empty = no authentication.
   # Set it in the Helmfile release values or a Secret, not here; the

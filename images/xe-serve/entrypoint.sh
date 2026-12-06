@@ -3,12 +3,10 @@
 #
 # xe-serve expects a native XeBit checkpoint *directory* (safetensors +
 # config.json) and has no downloader of its own. When XE_SERVE_MODEL_DIR
-# has no config.json yet and XE_SERVE_MODEL_REPO is set, download the
-# whole repo snapshot from Hugging Face with python3's stdlib (no extra
-# dependency). XE_SERVE_HF_TOKEN/HF_TOKEN, when set, is sent as a
-# Bearer token (faster/gated HF downloads); when empty, no auth header
-# is sent. The server itself has no authentication — front it with
-# your gateway if it is reachable beyond localhost.
+# has no config.json yet, /opt/xe-serve/download-model.py fetches the
+# whole XE_SERVE_MODEL_REPO snapshot from Hugging Face. The server
+# itself has no authentication — front it with your gateway if it is
+# reachable beyond localhost.
 set -eu
 
 MODEL_DIR="${XE_SERVE_MODEL_DIR:-/data/model}"
@@ -20,48 +18,7 @@ KERNELS_DIR="${XE_SERVE_KERNELS_DIR:-/opt/xe-serve/kernels}"
 mkdir -p "${MODEL_DIR}"
 
 if [ ! -f "${MODEL_DIR}/config.json" ]; then
-  if [ -z "${MODEL_REPO}" ]; then
-    echo "No model at ${MODEL_DIR}/config.json and XE_SERVE_MODEL_REPO is empty" >&2
-    echo "Mount a pre-downloaded XeBit checkpoint directory at ${MODEL_DIR}" >&2
-    exit 1
-  fi
-  echo "Downloading ${MODEL_REPO} into ${MODEL_DIR} (first start only)..."
-  HF_TOKEN="${XE_SERVE_HF_TOKEN:-${HF_TOKEN:-}}"
-  XE_SERVE_MODEL_REPO="${MODEL_REPO}" XE_SERVE_MODEL_DIR="${MODEL_DIR}" XE_SERVE_HF_TOKEN="${HF_TOKEN}" HF_TOKEN="${HF_TOKEN}" /usr/bin/python3 - <<'EOF'
-import json
-import os
-import sys
-import urllib.request
-
-repo = os.environ["XE_SERVE_MODEL_REPO"]
-dest = os.environ["XE_SERVE_MODEL_DIR"]
-ua = {"User-Agent": "xe-serve-entrypoint/1.0"}
-token = os.environ.get("XE_SERVE_HF_TOKEN") or os.environ.get("HF_TOKEN") or ""
-if token:
-    ua["Authorization"] = f"Bearer {token}"
-
-def get(url):
-    req = urllib.request.Request(url, headers=ua)
-    return urllib.request.urlopen(req)
-
-with get(f"https://huggingface.co/api/models/{repo}/tree/main?recursive=true") as r:
-    entries = json.loads(r.read())
-files = [e for e in entries if e.get("type") == "file"]
-if not files:
-    sys.exit(f"no files listed for {repo}")
-for e in files:
-    path = e["path"]
-    out = os.path.join(dest, path)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    tmp = out + ".part"
-    size = e.get("size") or (e.get("lfs") or {}).get("size") or 0
-    print(f"  {path} ({size / 1e9:.2f} GB)", flush=True)
-    with get(f"https://huggingface.co/{repo}/resolve/main/{path}") as r, open(tmp, "wb") as f:
-        while chunk := r.read(1 << 20):
-            f.write(chunk)
-    os.replace(tmp, out)
-print(f"downloaded {len(files)} files for {repo}")
-EOF
+  XE_SERVE_MODEL_REPO="${MODEL_REPO}" XE_SERVE_MODEL_DIR="${MODEL_DIR}" /opt/xe-serve/download-model.py
 fi
 
 test -f "${MODEL_DIR}/config.json" || { echo "config.json missing in ${MODEL_DIR} after download" >&2; exit 1; }
@@ -148,23 +105,10 @@ ARGS="serve --model ${MODEL_DIR} --host ${HOST} --port ${PORT} --kernels ${KERNE
 [ -n "${XE_SERVE_SERVED_MODEL_NAME:-}" ] && add_arg --served-model-name "${XE_SERVE_SERVED_MODEL_NAME}"
 [ -n "${XE_SERVE_CORS_ORIGIN:-}" ] && add_arg --cors-origin "${XE_SERVE_CORS_ORIGIN}"
 [ -n "${XE_SERVE_API_KEY:-}" ] && add_arg --api-key "${XE_SERVE_API_KEY}"
-if [ -n "${XE_SERVE_LOOP:-}" ]; then
-  if [ "${XE_SERVE_LOOP}" = "1" ]; then
-    add_arg --loop
-  else
-    add_arg --loop "${XE_SERVE_LOOP}"
-  fi
-  if [ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ]; then
-    add_arg --loop-depth "${LOOP_DEPTH}"
-  fi
-fi
-if [ -n "${XE_SERVE_VISION:-}" ]; then
-  case "${XE_SERVE_VISION}" in
-    0) add_arg --no-vision ;;
-    1) add_arg --vision ;;
-    *) add_arg --vision "${XE_SERVE_VISION}" ;;
-  esac
-fi
+[ -n "${XE_SERVE_LOOP:-}" ] && add_arg --loop "${XE_SERVE_LOOP}"
+[ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ] && add_arg --loop-depth "${LOOP_DEPTH}"
+[ "${XE_SERVE_VISION:-}" = "0" ] && add_arg --no-vision
+[ "${XE_SERVE_VISION:-}" = "1" ] && add_arg --vision
 [ "${MAX_BODY_MB}" != "0" ] && add_arg --max-body-mb "${MAX_BODY_MB}"
 [ -n "${SSE_KEEP_ALIVE_INTERVAL}" ] && add_arg --sse-keep-alive-interval "${SSE_KEEP_ALIVE_INTERVAL}"
 [ "${NO_PREFIX_CACHE}" = "1" ] && add_arg --no-prefix-cache
@@ -175,5 +119,47 @@ fi
 [ "${XE_SERVE_FORCE_SPIRV:-0}" = "1" ] && add_arg --force-spirv
 
 echo "xe-serve ${ARGS}"
+
+# The XE_SERVE_* env vars above are translated to flags; don't leak
+# them to the binary, which getenv()s XE_API_KEY/XE_SERVE_API_KEY and
+# fail-closes on set-but-empty (the chart renders every knob, most
+# as ""). One per line so a new knob is one new line.
+unset \
+  XE_SERVE_MODEL_DIR \
+  XE_SERVE_HOST \
+  XE_SERVE_PORT \
+  XE_SERVE_KERNELS_DIR \
+  XE_SERVE_MAX_SEQ \
+  XE_SERVE_KV_DTYPE \
+  XE_SERVE_TP \
+  XE_SERVE_MAX_CONCURRENT \
+  XE_SERVE_DEVICE \
+  XE_SERVE_MTP_K \
+  XE_SERVE_SUFFIX_DRAFT \
+  XE_SERVE_DSPARK \
+  XE_SERVE_PREFILL_CHUNK \
+  XE_SERVE_DEVICES \
+  XE_SERVE_NGRAM_TABLE \
+  XE_SERVE_DFLASH \
+  XE_SERVE_DFLASH_K \
+  XE_SERVE_DFLASH2 \
+  XE_SERVE_DFLASH2_LMHEAD \
+  XE_SERVE_DRAFT_K \
+  XE_SERVE_SERVED_MODEL_NAME \
+  XE_SERVE_CORS_ORIGIN \
+  XE_SERVE_API_KEY \
+  XE_API_KEY \
+  XE_SERVE_LOOP \
+  XE_SERVE_LOOP_DEPTH \
+  XE_SERVE_VISION \
+  XE_SERVE_MAX_BODY_MB \
+  XE_SERVE_SSE_KEEP_ALIVE_INTERVAL \
+  XE_SERVE_NO_PREFIX_CACHE \
+  XE_SERVE_PREFIX_CACHE_MB \
+  XE_SERVE_BF16_HC \
+  XE_SERVE_BF16_HEAD \
+  XE_SERVE_NO_THINK \
+  XE_SERVE_FORCE_SPIRV
+
 # shellcheck disable=SC2086
 exec /opt/xe-serve/xe-serve ${ARGS}

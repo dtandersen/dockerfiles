@@ -75,7 +75,8 @@ RUN cd /tmp \
 COPY --from=build /src/build/xe-serve /opt/xe-serve/xe-serve
 COPY --from=build /src/kernels /opt/xe-serve/kernels
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh /opt/xe-serve/xe-serve \
+COPY download-model.py /opt/xe-serve/download-model.py
+RUN chmod +x /entrypoint.sh /opt/xe-serve/download-model.py /opt/xe-serve/xe-serve \
     && /opt/xe-serve/xe-serve --version
 
 LABEL org.opencontainers.image.title="xe-serve" \

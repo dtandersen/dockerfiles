@@ -111,7 +111,7 @@
         },
         "loop": {
           "type": "string",
-          "description": "Looped-Qwen4 adapter (v0.5.0+): empty = off, '1' = bare --loop (requires the installed add-on), or an explicit adapter path. Requires maxConcurrent 1 when loopDepth > 1."
+          "description": "Looped-Qwen4 adapter (v0.5.0+): empty = off, otherwise an explicit adapter path passed to --loop. Requires maxConcurrent 1 when loopDepth > 1."
         },
         "loopDepth": {
           "type": "string",
@@ -119,7 +119,7 @@
         },
         "vision": {
           "type": "string",
-          "description": "Native Qwen4 vision (v0.5.0+): empty = auto (load bundled weights when present, ~1 GiB VRAM), '1' = --vision, '0' = --no-vision, or an explicit weights path."
+          "description": "Native Qwen4 vision (v0.5.0+): empty = auto (load bundled weights when present, ~1 GiB VRAM), '1' = --vision, '0' = --no-vision."
         },
         "apiKey": {
           "type": "string",

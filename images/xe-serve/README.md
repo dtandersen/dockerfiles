@@ -25,8 +25,19 @@ pinned to the same compute-runtime as `xestrata`.
 ## Model
 
 On first start, if `$XE_SERVE_MODEL_DIR/config.json` is missing, the
-entrypoint downloads the whole `XE_SERVE_MODEL_REPO` snapshot from
-Hugging Face (python3 stdlib only). Set `XE_SERVE_HF_TOKEN` (or
+entrypoint runs `/opt/xe-serve/download-model.py`, which downloads the
+whole `XE_SERVE_MODEL_REPO` snapshot from Hugging Face (python3 stdlib
+only), to populate the checkpoint. The script ships in the image
+next to the binary and can also be run on its own to pre-fetch a
+checkpoint, e.g.:
+
+```sh
+docker run --rm --entrypoint /opt/xe-serve/download-model.py \
+  -v xe-serve-data:/data -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
+  ghcr.io/dtandersen/xe-serve:0.5.0
+```
+
+Set `XE_SERVE_HF_TOKEN` (or
 `HF_TOKEN`) to send a Bearer token for gated/rate-limited downloads;
 unset/empty sends no auth header. Default repo:
 `SergiioB/Qwen4-35B-A3B-XeBit4` (~20 GiB). Set
@@ -69,13 +80,11 @@ Everything is an environment variable. Defaults work out of the box.
 - XE_SERVE_DFLASH2 / XE_SERVE_DFLASH2_LMHEAD / XE_SERVE_DRAFT_K -
   Qwen3.8 DFlash-2 drafter dir, C-INT4 lm_head, draft K (1..7)
 - XE_SERVE_LOOP / XE_SERVE_LOOP_DEPTH - experimental Looped-Qwen4
-  adapter (default off; `1` = bare `--loop` using the installed
-  add-on beside the model, or an explicit adapter path; depth
-  1..3, default bundle 3; requires `XE_SERVE_MAX_CONCURRENT=1`
-  when depth > 1)
+  adapter (default off; otherwise an explicit adapter path passed
+  to `--loop`; depth 1..3, default bundle 3; requires
+  `XE_SERVE_MAX_CONCURRENT=1` when depth > 1)
 - XE_SERVE_VISION - native Qwen4 vision (default: empty = auto;
-  `1` = `--vision`, `0` = `--no-vision` to save ~1 GiB VRAM, or
-  an explicit vision weights path)
+  `1` = `--vision`, `0` = `--no-vision` to save ~1 GiB VRAM)
 - XE_SERVE_API_KEY - Bearer API key for `--api-key` (default:
   none = no authentication; fail-closed on empty/whitespace)
 - XE_SERVE_MAX_BODY_MB - max HTTP request body in MiB (default 0 =
