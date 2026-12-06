@@ -109,7 +109,6 @@ ARGS="serve --model ${MODEL_DIR} --host ${HOST} --port ${PORT} --kernels ${KERNE
 [ -n "${XE_SERVE_DRAFT_K:-}" ] && add_arg --draft-k "${XE_SERVE_DRAFT_K}"
 [ -n "${XE_SERVE_SERVED_MODEL_NAME:-}" ] && add_arg --served-model-name "${XE_SERVE_SERVED_MODEL_NAME}"
 [ -n "${XE_SERVE_CORS_ORIGIN:-}" ] && add_arg --cors-origin "${XE_SERVE_CORS_ORIGIN}"
-[ -n "${XE_SERVE_API_KEY:-}" ] && add_arg --api-key "${XE_SERVE_API_KEY}"
 [ -n "${XE_SERVE_LOOP:-}" ] && add_arg --loop "${XE_SERVE_LOOP}"
 [ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ] && add_arg --loop-depth "${LOOP_DEPTH}"
 [ "${XE_SERVE_VISION:-}" = "0" ] && add_arg --no-vision
@@ -123,12 +122,15 @@ ARGS="serve --model ${MODEL_DIR} --host ${HOST} --port ${PORT} --kernels ${KERNE
 [ "${XE_SERVE_NO_THINK:-0}" = "1" ] && add_arg --no-think
 [ "${XE_SERVE_FORCE_SPIRV:-0}" = "1" ] && add_arg --force-spirv
 
+# Log the flags for debugging. The API key is not among them: the
+# binary reads it from the environment, never from --api-key.
 echo "xe-serve ${ARGS}"
 
-# The XE_SERVE_* env vars above are translated to flags; don't leak
-# them to the binary, which getenv()s XE_API_KEY/XE_SERVE_API_KEY and
-# fail-closes on set-but-empty (the chart renders every knob, most
-# as ""). One per line so a new knob is one new line.
+# The XE_SERVE_* env vars above are translated to flags and are the
+# single source of truth; don't leak them to the binary. One per line
+# so a new knob is one new line. XE_API_KEY is not one of them: the
+# binary reads it from the environment and fails closed when it is
+# set but empty.
 unset \
   XE_SERVE_MODEL_DIR \
   XE_SERVE_HOST \
@@ -152,8 +154,6 @@ unset \
   XE_SERVE_DRAFT_K \
   XE_SERVE_SERVED_MODEL_NAME \
   XE_SERVE_CORS_ORIGIN \
-  XE_SERVE_API_KEY \
-  XE_API_KEY \
   XE_SERVE_LOOP \
   XE_SERVE_LOOP_DEPTH \
   XE_SERVE_VISION \

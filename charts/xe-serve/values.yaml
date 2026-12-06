@@ -57,10 +57,6 @@ xeServe:
   # qwen4_vision.safetensors bundled in the checkpoint when present,
   # ~1 GiB VRAM), "1" = --vision, "0" = --no-vision.
   vision: ""
-  # Optional Bearer API key (--api-key). Empty = no authentication.
-  # Set it in the Helmfile release values or a Secret, not here; the
-  # server fails closed on an empty/whitespace key.
-  apiKey: ""
   # Max HTTP request body in MiB (v0.5.0+, default 64). 0 = server
   # default; raise for vision or 256K+ prompts.
   maxBodyMb: 0
@@ -150,7 +146,6 @@ workload:
             XE_SERVE_LOOP: "{{ .Values.xeServe.loop }}"
             XE_SERVE_LOOP_DEPTH: "{{ .Values.xeServe.loopDepth }}"
             XE_SERVE_VISION: "{{ .Values.xeServe.vision }}"
-            XE_SERVE_API_KEY: "{{ .Values.xeServe.apiKey }}"
             XE_SERVE_MAX_BODY_MB: "{{ .Values.xeServe.maxBodyMb }}"
             XE_SERVE_SSE_KEEP_ALIVE_INTERVAL: "{{ .Values.xeServe.sseKeepAliveInterval }}"
             XE_SERVE_PREFIX_CACHE_MB: "{{ .Values.xeServe.prefixCacheMb }}"

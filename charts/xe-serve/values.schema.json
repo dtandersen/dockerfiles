@@ -121,10 +121,6 @@
           "type": "string",
           "description": "Native Qwen4 vision (v0.5.0+): empty = auto (load bundled weights when present, ~1 GiB VRAM), '1' = --vision, '0' = --no-vision."
         },
-        "apiKey": {
-          "type": "string",
-          "description": "Bearer API key for --api-key (v0.5.0+). Empty = no authentication. Set via Helmfile release values or a Secret, never in this chart's defaults."
-        },
         "maxBodyMb": {
           "type": "integer",
           "description": "Max HTTP request body in MiB (v0.5.0+, server default 64). 0 = server default.",

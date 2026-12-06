@@ -96,8 +96,10 @@ Everything is an environment variable. Defaults work out of the box.
   `XE_SERVE_MAX_CONCURRENT=1` when depth > 1)
 - XE_SERVE_VISION - native Qwen4 vision (default: empty = auto;
   `1` = `--vision`, `0` = `--no-vision` to save ~1 GiB VRAM)
-- XE_SERVE_API_KEY - Bearer API key for `--api-key` (default:
-  none = no authentication; fail-closed on empty/whitespace)
+- XE_API_KEY - Bearer API key, read by the server from the
+  environment (default: unset = no authentication; a whitespace-only
+  key makes the server exit). Supply it from a Secret; it is never
+  passed on the command line.
 - XE_SERVE_MAX_BODY_MB - max HTTP request body in MiB (default 0 =
   server default 64; raise for vision or 256K+ prompts)
 - XE_SERVE_SSE_KEEP_ALIVE_INTERVAL - SSE keep-alive heartbeat in
@@ -117,7 +119,7 @@ Everything is an environment variable. Defaults work out of the box.
 
 The server has **no authentication** by default. Keep it on
 localhost or a private network, or front it with an authenticating
-gateway, or set `XE_SERVE_API_KEY`.
+gateway, or set `XE_API_KEY`.
 
 ## Ports
 

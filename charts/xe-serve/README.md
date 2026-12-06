@@ -59,9 +59,9 @@ whatever is already in the volume, failing only when no
 mount a pre-downloaded checkpoint instead. The server always listens on container port
 `8000` — there is no port override — and the Service maps port `80`
 to it (`/v1` is the OpenAI-compatible base URL, `/health` is the
-probe endpoint). The server has **no authentication** by default
-(see `xeServe.apiKey`); keep it on a private network or front it
-with an authenticating gateway. The startup probe allows ~2 hours
+probe endpoint). The server has **no authentication** unless
+`XE_API_KEY` is supplied from a Secret in the release values; keep
+it on a private network or front it with an authenticating gateway. The startup probe allows ~2 hours
 to cover a first-start download of missing files. v0.5.0 auto-selects
 `prefillChunk=2048` when `maxSeq >= 2048` (`+0.43 GiB` arena);
 `prefillChunk: 0` therefore means the new auto behaviour.
