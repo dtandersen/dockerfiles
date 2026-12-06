@@ -24,12 +24,24 @@ pinned to the same compute-runtime as `xestrata`.
 
 ## Model
 
-On first start, if `$XE_SERVE_MODEL_DIR/config.json` is missing, the
-entrypoint runs `/opt/xe-serve/download-model.py`, which downloads the
-whole `XE_SERVE_MODEL_REPO` snapshot from Hugging Face (python3 stdlib
-only), to populate the checkpoint. The script ships in the image
-next to the binary and can also be run on its own to pre-fetch a
-checkpoint, e.g.:
+On every start, the entrypoint runs `/opt/xe-serve/download-model.py`,
+which checks the `$XE_SERVE_MODEL_DIR` checkpoint against the
+`XE_SERVE_MODEL_REPO` file listing on Hugging Face (python3 stdlib
+only) and downloads whichever files are missing — absent, or present
+with a size that doesn't match the listing. Files already in place
+are left alone, so a populated volume only costs one listing request
+and never re-downloads, and extra files (e.g. a locally built N-gram
+table) are kept. Each missing file is downloaded to a `.part` temp
+file in a staging directory next to the checkpoint and moved into
+place only once complete, `config.json` last, so an interrupted
+download never leaves a partial file — or a config.json next to
+missing shards — in the checkpoint. Staged files survive an
+interruption, so a re-run resumes instead of restarting. If Hugging
+Face is unreachable, the downloader warns and the server starts
+from whatever is already in the checkpoint directory; it fails
+only when no `config.json` is present at all. The script
+ships in the image next to the binary and can also be run on its own
+to pre-fetch a checkpoint, e.g.:
 
 ```sh
 docker run --rm --entrypoint /opt/xe-serve/download-model.py \
@@ -42,15 +54,14 @@ Set `XE_SERVE_HF_TOKEN` (or
 unset/empty sends no auth header. Default repo:
 `SergiioB/Qwen4-35B-A3B-XeBit4` (~20 GiB). Set
 `XE_SERVE_MODEL_REPO=` (empty) to disable downloading and mount a
-pre-downloaded checkpoint instead. The download is skipped entirely
-when `config.json` already exists, so a populated volume never
-re-downloads.
+pre-downloaded checkpoint instead.
 
 ## Settings
 
 Everything is an environment variable. Defaults work out of the box.
 
-- XE_SERVE_MODEL_REPO - Hugging Face repo to download on first start
+- XE_SERVE_MODEL_REPO - Hugging Face repo whose missing files are
+  downloaded on start
   (default `SergiioB/Qwen4-35B-A3B-XeBit4`; empty = require a mounted
   checkpoint at XE_SERVE_MODEL_DIR)
 - XE_SERVE_HF_TOKEN / HF_TOKEN - Hugging Face token for the first-start
@@ -125,7 +136,8 @@ docker run -d --name xe-serve --device /dev/dri \
   ghcr.io/dtandersen/xe-serve:0.5.0
 ```
 
-First start downloads the checkpoint (~20 GiB for XeBit4), then
+First start downloads any missing checkpoint files (~20 GiB for
+XeBit4), then
 serves it. Chat at http://localhost:8000, or point any
 OpenAI-compatible app at http://localhost:8000/v1. On the host the
 process needs access to `/dev/dri` (render group / `--device`).

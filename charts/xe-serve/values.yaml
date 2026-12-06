@@ -3,13 +3,12 @@
 # https://github.com/SergiioB/xe-serve#what-models-can-xe-serve-run
 
 xeServe:
-  # Hugging Face repo downloaded on first start when modelDir has no
-  # config.json. Empty disables downloading and requires a
-  # pre-populated model volume.
+  # Hugging Face repo whose missing files are downloaded on start.
+  # Empty disables downloading and requires a pre-populated model
+  # volume.
   modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4
-  # Optional Hugging Face token for the first-start download (sent as
-  # Bearer; empty = no auth). Set it in the Helmfile release values,
-  # not here.
+  # Optional Hugging Face token for the download (sent as Bearer;
+  # empty = no auth). Set it in the Helmfile release values, not here.
   hfToken: ""
   # Must match persistence.data.mountPath + /model.
   modelDir: /data/model

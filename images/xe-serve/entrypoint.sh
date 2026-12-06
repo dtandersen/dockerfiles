@@ -2,22 +2,27 @@
 # xe-serve entrypoint: fetch the model on first start, then serve.
 #
 # xe-serve expects a native XeBit checkpoint *directory* (safetensors +
-# config.json) and has no downloader of its own. When XE_SERVE_MODEL_DIR
-# has no config.json yet, /opt/xe-serve/download-model.py fetches the
-# whole XE_SERVE_MODEL_REPO snapshot from Hugging Face. The server
-# itself has no authentication — front it with your gateway if it is
-# reachable beyond localhost.
+# config.json) and has no downloader of its own. /opt/xe-serve/download-
+# model.py fetches any XE_SERVE_MODEL_REPO files missing from
+# XE_SERVE_MODEL_DIR (present files are skipped, so a populated volume
+# only costs one listing request). If Hugging Face is unreachable the
+# downloader warns and the server starts from whatever is already in
+# the checkpoint directory — it fails only when no config.json is
+# present at all (gate below). The server itself has no
+# authentication — front it with your gateway if it is reachable
+# beyond localhost.
 set -eu
 
 MODEL_DIR="${XE_SERVE_MODEL_DIR:-/data/model}"
-MODEL_REPO="${XE_SERVE_MODEL_REPO:-SergiioB/Qwen4-35B-A3B-XeBit4}"
+MODEL_REPO="${XE_SERVE_MODEL_REPO-SergiioB/Qwen4-35B-A3B-XeBit4}"
 HOST="${XE_SERVE_HOST:-0.0.0.0}"
 PORT="${XE_SERVE_PORT:-8000}"
 KERNELS_DIR="${XE_SERVE_KERNELS_DIR:-/opt/xe-serve/kernels}"
 
 mkdir -p "${MODEL_DIR}"
 
-if [ ! -f "${MODEL_DIR}/config.json" ]; then
+# Empty MODEL_REPO disables downloading (pre-populated volume).
+if [ -n "${MODEL_REPO}" ]; then
   XE_SERVE_MODEL_REPO="${MODEL_REPO}" XE_SERVE_MODEL_DIR="${MODEL_DIR}" /opt/xe-serve/download-model.py
 fi
 

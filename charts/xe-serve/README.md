@@ -40,7 +40,7 @@ image entrypoint as `XE_SERVE_*` env vars):
 
 ```yaml
 xeServe:
-  modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4  # downloaded on first start
+  modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4  # missing files downloaded on start
   hfToken: ""                    # optional HF Bearer token for the download
   modelDir: /data/model        # must match persistence.data.mountPath + /model
   maxSeq: 32768
@@ -50,16 +50,19 @@ xeServe:
   mtpK: 0                      # Qwen4 MTP speculative decode, 0..7
 ```
 
-`modelRepo` is downloaded into the `data` volume on first start
-whenever `modelDir/config.json` is missing (a ~20 GiB download for
-XeBit4, skipped afterwards). Set it empty to mount a pre-downloaded
-checkpoint instead. The server always listens on container port
+`modelRepo` files missing from the `data` volume are downloaded on
+every start (~20 GiB for XeBit4); files already in place are skipped,
+so a populated volume only costs one listing request. If Hugging
+Face is unreachable the download warns and the server starts from
+whatever is already in the volume, failing only when no
+`config.json` is present at all. Set it empty to
+mount a pre-downloaded checkpoint instead. The server always listens on container port
 `8000` — there is no port override — and the Service maps port `80`
 to it (`/v1` is the OpenAI-compatible base URL, `/health` is the
 probe endpoint). The server has **no authentication** by default
 (see `xeServe.apiKey`); keep it on a private network or front it
 with an authenticating gateway. The startup probe allows ~2 hours
-to cover the first-start download. v0.5.0 auto-selects
+to cover a first-start download of missing files. v0.5.0 auto-selects
 `prefillChunk=2048` when `maxSeq >= 2048` (`+0.43 GiB` arena);
 `prefillChunk: 0` therefore means the new auto behaviour.
 
