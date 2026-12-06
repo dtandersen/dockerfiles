@@ -88,6 +88,13 @@ SUFFIX_DRAFT="${XE_SERVE_SUFFIX_DRAFT:-0}"
 DSPARK="${XE_SERVE_DSPARK:-0}"
 PREFILL_CHUNK="${XE_SERVE_PREFILL_CHUNK:-0}"
 DEVICE="${XE_SERVE_DEVICE:-0}"
+LOOP_DEPTH="${XE_SERVE_LOOP_DEPTH:-}"
+MAX_BODY_MB="${XE_SERVE_MAX_BODY_MB:-0}"
+SSE_KEEP_ALIVE_INTERVAL="${XE_SERVE_SSE_KEEP_ALIVE_INTERVAL:-}"
+PREFIX_CACHE_MB="${XE_SERVE_PREFIX_CACHE_MB:-}"
+NO_PREFIX_CACHE="${XE_SERVE_NO_PREFIX_CACHE:-0}"
+BF16_HC="${XE_SERVE_BF16_HC:-0}"
+BF16_HEAD="${XE_SERVE_BF16_HEAD:-0}"
 
 num XE_SERVE_PORT "${PORT}" 1 65535
 num XE_SERVE_MAX_SEQ "${MAX_SEQ}" 1 ""
@@ -98,31 +105,74 @@ num XE_SERVE_SUFFIX_DRAFT "${SUFFIX_DRAFT}" 0 7
 num XE_SERVE_DSPARK "${DSPARK}" 0 7
 num XE_SERVE_PREFILL_CHUNK "${PREFILL_CHUNK}" 0 2048
 num XE_SERVE_DEVICE "${DEVICE}" 0 ""
+num XE_SERVE_MAX_BODY_MB "${MAX_BODY_MB}" 0 ""
+num XE_SERVE_NO_PREFIX_CACHE "${NO_PREFIX_CACHE}" 0 1
+num XE_SERVE_BF16_HC "${BF16_HC}" 0 1
+num XE_SERVE_BF16_HEAD "${BF16_HEAD}" 0 1
 
 if [ -n "${XE_SERVE_DFLASH_K:-}" ]; then num XE_SERVE_DFLASH_K "${XE_SERVE_DFLASH_K}" 1 7; fi
 if [ -n "${XE_SERVE_DRAFT_K:-}" ]; then num XE_SERVE_DRAFT_K "${XE_SERVE_DRAFT_K}" 1 7; fi
+if [ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ]; then num XE_SERVE_LOOP_DEPTH "${LOOP_DEPTH}" 1 3; fi
+if [ -n "${SSE_KEEP_ALIVE_INTERVAL}" ]; then num XE_SERVE_SSE_KEEP_ALIVE_INTERVAL "${SSE_KEEP_ALIVE_INTERVAL}" 0 ""; fi
+if [ -n "${PREFIX_CACHE_MB}" ]; then num XE_SERVE_PREFIX_CACHE_MB "${PREFIX_CACHE_MB}" 0 262144; fi
+if [ -z "${XE_SERVE_LOOP:-}" ] && [ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ]; then
+  echo "XE_SERVE_LOOP_DEPTH requires XE_SERVE_LOOP" >&2; exit 1
+fi
+if [ "${NO_PREFIX_CACHE}" = "1" ] && [ -n "${PREFIX_CACHE_MB}" ]; then
+  echo "XE_SERVE_NO_PREFIX_CACHE and XE_SERVE_PREFIX_CACHE_MB are mutually exclusive" >&2; exit 1
+fi
 
 case "${KV_DTYPE}" in
   bf16|bf16-shared|int8-shared) ;;
   *) echo "XE_SERVE_KV_DTYPE must be bf16|bf16-shared|int8-shared, got '${KV_DTYPE}'" >&2; exit 1 ;;
 esac
 
+# Append "$@" to ARGS. Word-splitting at exec (SC2086 below) is
+# intentional, matching the values' existing handling.
+add_arg() {
+  ARGS="${ARGS} $*"
+}
+
 ARGS="serve --model ${MODEL_DIR} --host ${HOST} --port ${PORT} --kernels ${KERNELS_DIR} --max-seq ${MAX_SEQ} --kv-dtype ${KV_DTYPE} --tp ${TP} --max-concurrent ${MAX_CONCURRENT} --device ${DEVICE}"
-[ "${MTP_K}" != "0" ] && ARGS="${ARGS} --mtp-k ${MTP_K}"
-[ "${SUFFIX_DRAFT}" != "0" ] && ARGS="${ARGS} --suffix-draft ${SUFFIX_DRAFT}"
-[ "${DSPARK}" != "0" ] && ARGS="${ARGS} --dspark ${DSPARK}"
-[ "${PREFILL_CHUNK}" != "0" ] && ARGS="${ARGS} --prefill-chunk ${PREFILL_CHUNK}"
-[ -n "${XE_SERVE_DEVICES:-}" ] && ARGS="${ARGS} --devices ${XE_SERVE_DEVICES}"
-[ -n "${XE_SERVE_NGRAM_TABLE:-}" ] && ARGS="${ARGS} --ngram-table ${XE_SERVE_NGRAM_TABLE}"
-[ -n "${XE_SERVE_DFLASH:-}" ] && ARGS="${ARGS} --dflash ${XE_SERVE_DFLASH}"
-[ -n "${XE_SERVE_DFLASH_K:-}" ] && ARGS="${ARGS} --dflash-k ${XE_SERVE_DFLASH_K}"
-[ -n "${XE_SERVE_DFLASH2:-}" ] && ARGS="${ARGS} --dflash2 ${XE_SERVE_DFLASH2}"
-[ -n "${XE_SERVE_DFLASH2_LMHEAD:-}" ] && ARGS="${ARGS} --dflash2-lmhead ${XE_SERVE_DFLASH2_LMHEAD}"
-[ -n "${XE_SERVE_DRAFT_K:-}" ] && ARGS="${ARGS} --draft-k ${XE_SERVE_DRAFT_K}"
-[ -n "${XE_SERVE_SERVED_MODEL_NAME:-}" ] && ARGS="${ARGS} --served-model-name ${XE_SERVE_SERVED_MODEL_NAME}"
-[ -n "${XE_SERVE_CORS_ORIGIN:-}" ] && ARGS="${ARGS} --cors-origin ${XE_SERVE_CORS_ORIGIN}"
-[ "${XE_SERVE_NO_THINK:-0}" = "1" ] && ARGS="${ARGS} --no-think"
-[ "${XE_SERVE_FORCE_SPIRV:-0}" = "1" ] && ARGS="${ARGS} --force-spirv"
+[ "${MTP_K}" != "0" ] && add_arg --mtp-k "${MTP_K}"
+[ "${SUFFIX_DRAFT}" != "0" ] && add_arg --suffix-draft "${SUFFIX_DRAFT}"
+[ "${DSPARK}" != "0" ] && add_arg --dspark "${DSPARK}"
+[ "${PREFILL_CHUNK}" != "0" ] && add_arg --prefill-chunk "${PREFILL_CHUNK}"
+[ -n "${XE_SERVE_DEVICES:-}" ] && add_arg --devices "${XE_SERVE_DEVICES}"
+[ -n "${XE_SERVE_NGRAM_TABLE:-}" ] && add_arg --ngram-table "${XE_SERVE_NGRAM_TABLE}"
+[ -n "${XE_SERVE_DFLASH:-}" ] && add_arg --dflash "${XE_SERVE_DFLASH}"
+[ -n "${XE_SERVE_DFLASH_K:-}" ] && add_arg --dflash-k "${XE_SERVE_DFLASH_K}"
+[ -n "${XE_SERVE_DFLASH2:-}" ] && add_arg --dflash2 "${XE_SERVE_DFLASH2}"
+[ -n "${XE_SERVE_DFLASH2_LMHEAD:-}" ] && add_arg --dflash2-lmhead "${XE_SERVE_DFLASH2_LMHEAD}"
+[ -n "${XE_SERVE_DRAFT_K:-}" ] && add_arg --draft-k "${XE_SERVE_DRAFT_K}"
+[ -n "${XE_SERVE_SERVED_MODEL_NAME:-}" ] && add_arg --served-model-name "${XE_SERVE_SERVED_MODEL_NAME}"
+[ -n "${XE_SERVE_CORS_ORIGIN:-}" ] && add_arg --cors-origin "${XE_SERVE_CORS_ORIGIN}"
+[ -n "${XE_SERVE_API_KEY:-}" ] && add_arg --api-key "${XE_SERVE_API_KEY}"
+if [ -n "${XE_SERVE_LOOP:-}" ]; then
+  if [ "${XE_SERVE_LOOP}" = "1" ]; then
+    add_arg --loop
+  else
+    add_arg --loop "${XE_SERVE_LOOP}"
+  fi
+  if [ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ]; then
+    add_arg --loop-depth "${LOOP_DEPTH}"
+  fi
+fi
+if [ -n "${XE_SERVE_VISION:-}" ]; then
+  case "${XE_SERVE_VISION}" in
+    0) add_arg --no-vision ;;
+    1) add_arg --vision ;;
+    *) add_arg --vision "${XE_SERVE_VISION}" ;;
+  esac
+fi
+[ "${MAX_BODY_MB}" != "0" ] && add_arg --max-body-mb "${MAX_BODY_MB}"
+[ -n "${SSE_KEEP_ALIVE_INTERVAL}" ] && add_arg --sse-keep-alive-interval "${SSE_KEEP_ALIVE_INTERVAL}"
+[ "${NO_PREFIX_CACHE}" = "1" ] && add_arg --no-prefix-cache
+[ -n "${PREFIX_CACHE_MB}" ] && add_arg --prefix-cache-mb "${PREFIX_CACHE_MB}"
+[ "${BF16_HC}" = "1" ] && add_arg --bf16-hc
+[ "${BF16_HEAD}" = "1" ] && add_arg --bf16-head
+[ "${XE_SERVE_NO_THINK:-0}" = "1" ] && add_arg --no-think
+[ "${XE_SERVE_FORCE_SPIRV:-0}" = "1" ] && add_arg --force-spirv
 
 echo "xe-serve ${ARGS}"
 # shellcheck disable=SC2086

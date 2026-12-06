@@ -109,6 +109,47 @@
           "type": "string",
           "description": "Qwen3.8 DFlash-2 draft K (1..7). Requires dflash2."
         },
+        "loop": {
+          "type": "string",
+          "description": "Looped-Qwen4 adapter (v0.5.0+): empty = off, '1' = bare --loop (requires the installed add-on), or an explicit adapter path. Requires maxConcurrent 1 when loopDepth > 1."
+        },
+        "loopDepth": {
+          "type": "string",
+          "description": "Looped-Qwen4 depth (1..3). Empty = bundle default (3). Requires loop."
+        },
+        "vision": {
+          "type": "string",
+          "description": "Native Qwen4 vision (v0.5.0+): empty = auto (load bundled weights when present, ~1 GiB VRAM), '1' = --vision, '0' = --no-vision, or an explicit weights path."
+        },
+        "apiKey": {
+          "type": "string",
+          "description": "Bearer API key for --api-key (v0.5.0+). Empty = no authentication. Set via Helmfile release values or a Secret, never in this chart's defaults."
+        },
+        "maxBodyMb": {
+          "type": "integer",
+          "description": "Max HTTP request body in MiB (v0.5.0+, server default 64). 0 = server default.",
+          "minimum": 0
+        },
+        "sseKeepAliveInterval": {
+          "type": "string",
+          "description": "SSE keep-alive interval in seconds (v0.5.0+). Empty = server default (30); '0' disables the heartbeat."
+        },
+        "prefixCacheMb": {
+          "type": "string",
+          "description": "Host-RAM prefix-cache budget in MiB (v0.5.0+). Empty = auto (min(4096 MiB, 25% MemAvailable) when >= 8 GiB free). Mutually exclusive with noPrefixCache."
+        },
+        "noPrefixCache": {
+          "type": "boolean",
+          "description": "Disable the hybrid prefix cache (v0.5.0+). Mutually exclusive with prefixCacheMb."
+        },
+        "bf16Hc": {
+          "type": "boolean",
+          "description": "Legacy BF16 hyper-connections override (v0.5.0+); the lossless W8A16 HC is the default."
+        },
+        "bf16Head": {
+          "type": "boolean",
+          "description": "Legacy BF16 lm_head override (v0.5.0+); the per-row W8A16 lm_head is the default. Also enables bf16 HC upstream."
+        },
         "servedModelName": {
           "type": "string",
           "description": "Id reported by /v1/models. Empty = model dir name."

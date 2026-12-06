@@ -48,6 +48,40 @@ xeServe:
   dflash2: ""
   dflash2Lmhead: ""
   draftK: ""
+  # Optional experimental Looped-Qwen4 adapter (v0.5.0+). Values:
+  # "" = off, "1" = bare --loop (requires the add-on installed beside
+  # the model or under XE_SERVE_ADDONS), or an explicit adapter path.
+  # Requires maxConcurrent 1 when loopDepth > 1. v0.5.0-only flag.
+  loop: ""
+  # Looped-Qwen4 depth 1..3. Empty = bundle default (3). Requires loop.
+  loopDepth: ""
+  # Native Qwen4 vision (v0.5.0+). Values: "" = auto (load the
+  # qwen4_vision.safetensors bundled in the checkpoint when present,
+  # ~1 GiB VRAM), "1" = --vision, "0" = --no-vision, or an explicit
+  # vision weights path.
+  vision: ""
+  # Optional Bearer API key (--api-key). Empty = no authentication.
+  # Set it in the Helmfile release values or a Secret, not here; the
+  # server fails closed on an empty/whitespace key.
+  apiKey: ""
+  # Max HTTP request body in MiB (v0.5.0+, default 64). 0 = server
+  # default; raise for vision or 256K+ prompts.
+  maxBodyMb: 0
+  # SSE keep-alive interval in seconds (v0.5.0+, server default 30).
+  # Empty = server default; "0" disables the heartbeat.
+  sseKeepAliveInterval: ""
+  # Host-RAM prefix-cache budget in MiB (v0.5.0+, default auto:
+  # min(4096 MiB, 25% MemAvailable) when >= 8 GiB free). Empty = auto.
+  # Mutually exclusive with noPrefixCache.
+  prefixCacheMb: ""
+  # Disable the hybrid prefix cache (v0.5.0+; v0.4.2 enabled it by
+  # default). Mutually exclusive with prefixCacheMb.
+  noPrefixCache: false
+  # Legacy BF16 hyper-connections / lm_head overrides (v0.5.0+;
+  # the new lossless W8A16 HC + per-row W8A16 lm_head are the
+  # defaults). bf16Head also enables bf16 HC upstream.
+  bf16Hc: false
+  bf16Head: false
   # Optional id reported by /v1/models. Empty = model dir name.
   servedModelName: ""
   # Optional CORS origin. Empty = no CORS headers (upstream default).
@@ -60,7 +94,7 @@ xeServe:
 
 image:
   repository: ghcr.io/dtandersen/xe-serve
-  tag: "0.4.2"
+  tag: "0.5.0"
   pullPolicy: IfNotPresent
 
 persistence:
@@ -116,6 +150,16 @@ workload:
             XE_SERVE_DRAFT_K: "{{ .Values.xeServe.draftK }}"
             XE_SERVE_SERVED_MODEL_NAME: "{{ .Values.xeServe.servedModelName }}"
             XE_SERVE_CORS_ORIGIN: "{{ .Values.xeServe.corsOrigin }}"
+            XE_SERVE_LOOP: "{{ .Values.xeServe.loop }}"
+            XE_SERVE_LOOP_DEPTH: "{{ .Values.xeServe.loopDepth }}"
+            XE_SERVE_VISION: "{{ .Values.xeServe.vision }}"
+            XE_SERVE_API_KEY: "{{ .Values.xeServe.apiKey }}"
+            XE_SERVE_MAX_BODY_MB: "{{ .Values.xeServe.maxBodyMb }}"
+            XE_SERVE_SSE_KEEP_ALIVE_INTERVAL: "{{ .Values.xeServe.sseKeepAliveInterval }}"
+            XE_SERVE_PREFIX_CACHE_MB: "{{ .Values.xeServe.prefixCacheMb }}"
+            XE_SERVE_NO_PREFIX_CACHE: "{{ if .Values.xeServe.noPrefixCache }}1{{ else }}0{{ end }}"
+            XE_SERVE_BF16_HC: "{{ if .Values.xeServe.bf16Hc }}1{{ else }}0{{ end }}"
+            XE_SERVE_BF16_HEAD: "{{ if .Values.xeServe.bf16Head }}1{{ else }}0{{ end }}"
             XE_SERVE_NO_THINK: "{{ if .Values.xeServe.noThink }}1{{ else }}0{{ end }}"
             XE_SERVE_FORCE_SPIRV: "{{ if .Values.xeServe.forceSpirv }}1{{ else }}0{{ end }}"
           command:

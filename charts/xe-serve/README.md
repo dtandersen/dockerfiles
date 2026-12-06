@@ -5,12 +5,14 @@ a native Level-Zero C++20 LLM inference server for Intel Arc Xe2 GPUs
 with an OpenAI-compatible API. It is built on the TrueCharts
 [`common`](https://truecharts.org/common/) library chart.
 
-xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`) of
-Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B, plus
-native NVFP4/MXFP8 Inkling-2-Mini. It is unrelated to
-[xestrata](../xestrata/) — the two projects are independent. GGUF and
-raw BF16 checkpoints are rejected fail-closed; use llama.cpp or vLLM
-XPU for those.
+xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`)
+of Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B,
+plus native NVFP4/MXFP8 Inkling-2-Mini. v0.5.0 adds the four-tier
+Qwen4-35B-A3B W8A16 ladder (`XeBit4.3` / `XeBit4.9` / `XeBit6.1` /
+`XeBit8.6`); the legacy `XeBit4` checkpoints remain supported by
+the same binary. It is unrelated to [xestrata](../xestrata/) — the
+two projects are independent. GGUF and raw BF16 checkpoints are
+rejected fail-closed; use llama.cpp or vLLM XPU for those.
 
 ## Image
 
@@ -18,16 +20,17 @@ Upstream publishes source and a kernel pack only — there is **no
 upstream container image and no prebuilt binary**. The image lives in
 the dockerfiles repo at `images/xe-serve/`: a multi-stage build that
 compiles the server with CMake and ships the binary plus the
-SHA256-verified prebuilt kernel pack (AOT `bmg_g21` + `bmg_g31` +
-portable SPIR-V) and the Intel Level Zero userspace (pinned to the
-same compute-runtime as `xestrata`). The build workflow tags by
-branch (`main`) and commit SHA; upstream releases are selected by
-the Dockerfile `XE_SERVE_REF` build arg, and a release tag
-(`xe-serve-v0.4.2`) publishes image tag `0.4.2`. `appVersion` in
-`Chart.yaml` and the default `image.tag` track that release.
+SHA256-verified prebuilt 19-module kernel pack (AOT `bmg_g21` +
+`bmg_g31` + portable SPIR-V) and the Intel Level Zero userspace
+(pinned to the same compute-runtime as `xestrata`). The build
+workflow tags by branch (`main`) and commit SHA; upstream releases
+are selected by the Dockerfile `XE_SERVE_REF` build arg, and a
+release tag (`xe-serve-v0.5.0`) publishes image tag `0.5.0`.
+`appVersion` in `Chart.yaml` and the default `image.tag` track
+that release.
 
 ```text
-ghcr.io/dtandersen/xe-serve:0.4.2
+ghcr.io/dtandersen/xe-serve:0.5.0
 ```
 
 ## Values
@@ -53,9 +56,12 @@ XeBit4, skipped afterwards). Set it empty to mount a pre-downloaded
 checkpoint instead. The server always listens on container port
 `8000` — there is no port override — and the Service maps port `80`
 to it (`/v1` is the OpenAI-compatible base URL, `/health` is the
-probe endpoint). The server has **no authentication**; keep it on a
-private network or front it with an authenticating gateway. The
-startup probe allows ~2 hours to cover the first-start download.
+probe endpoint). The server has **no authentication** by default
+(see `xeServe.apiKey`); keep it on a private network or front it
+with an authenticating gateway. The startup probe allows ~2 hours
+to cover the first-start download. v0.5.0 auto-selects
+`prefillChunk=2048` when `maxSeq >= 2048` (`+0.43 GiB` arena);
+`prefillChunk: 0` therefore means the new auto behaviour.
 
 GPU, memory, and placement defaults target a single B70 (32 GB):
 

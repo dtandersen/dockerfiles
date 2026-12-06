@@ -6,10 +6,13 @@
 # userspace (same pinned compute-runtime as images/xestrata).
 
 ARG UBUNTU_RELEASE=26.04
-# Upstream release tag, e.g. v0.4.2. The kernel pack asset is named
+# Upstream release tag, e.g. v0.5.0. The kernel pack asset is named
 # xe-serve-kernels-<tag>.tar.gz and its SHA256 is pinned below.
-ARG XE_SERVE_REF=v0.4.2
-ARG XE_SERVE_KERNELS_SHA256=477db01313a82644eec0128a982aa076fd3999ba90f8580e1adb8a59ecf51b40
+# v0.5.0 ships 19 kernel modules (incl. the new qwen4_i8_tiers,
+# qwen4_loop and qwen4_vision packs); a v0.5.0 binary against a stale
+# v0.4.x kernel pack fails kernel symbol lookup at model load.
+ARG XE_SERVE_REF=v0.5.0
+ARG XE_SERVE_KERNELS_SHA256=bbe419b25d15a02f7140f6135a823588c7c0a7b48dc604223b21c7b5bdbaba3c
 
 FROM ubuntu:${UBUNTU_RELEASE} AS build
 ARG XE_SERVE_REF
@@ -33,6 +36,10 @@ RUN curl -fsSL "https://github.com/SergiioB/xe-serve/archive/refs/tags/${XE_SERV
     && test -f kernels/xe2_ops_bmg_g31.bin \
     && test -f kernels/xe2_ops.spv \
     && test -f kernels/qwen4_dflash2_decode128_bmg_g31.bin \
+    && test -f kernels/qwen4_i8_tiers_bmg_g31.bin \
+    && test -f kernels/qwen4_loop_bmg_g31.bin \
+    && test -f kernels/qwen4_vision_bmg_g31.bin \
+    && test -f kernels/qwen4_moe_kernels_bmg_g31.bin \
     && cmake -B build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build -j"$(nproc)" \
     && ./build/xe-serve --version

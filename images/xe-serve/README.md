@@ -68,6 +68,26 @@ Everything is an environment variable. Defaults work out of the box.
   (1..7; mutually exclusive with `--mtp-k`)
 - XE_SERVE_DFLASH2 / XE_SERVE_DFLASH2_LMHEAD / XE_SERVE_DRAFT_K -
   Qwen3.8 DFlash-2 drafter dir, C-INT4 lm_head, draft K (1..7)
+- XE_SERVE_LOOP / XE_SERVE_LOOP_DEPTH - experimental Looped-Qwen4
+  adapter (default off; `1` = bare `--loop` using the installed
+  add-on beside the model, or an explicit adapter path; depth
+  1..3, default bundle 3; requires `XE_SERVE_MAX_CONCURRENT=1`
+  when depth > 1)
+- XE_SERVE_VISION - native Qwen4 vision (default: empty = auto;
+  `1` = `--vision`, `0` = `--no-vision` to save ~1 GiB VRAM, or
+  an explicit vision weights path)
+- XE_SERVE_API_KEY - Bearer API key for `--api-key` (default:
+  none = no authentication; fail-closed on empty/whitespace)
+- XE_SERVE_MAX_BODY_MB - max HTTP request body in MiB (default 0 =
+  server default 64; raise for vision or 256K+ prompts)
+- XE_SERVE_SSE_KEEP_ALIVE_INTERVAL - SSE keep-alive heartbeat in
+  seconds (default: empty = server default 30; `0` disables)
+- XE_SERVE_PREFIX_CACHE_MB / XE_SERVE_NO_PREFIX_CACHE - hybrid
+  prefix-cache budget / disable (default: empty/0 = auto;
+  mutually exclusive)
+- XE_SERVE_BF16_HC / XE_SERVE_BF16_HEAD - legacy BF16
+  hyper-connections / lm_head overrides (default 0 = the new
+  lossless W8A16 defaults)
 - XE_SERVE_SERVED_MODEL_NAME - id reported by `/v1/models`
 - XE_SERVE_CORS_ORIGIN - CORS origin (default: none, matching upstream)
 - XE_SERVE_NO_THINK - pass `--no-think` (default 0; thinking mode is
@@ -75,8 +95,9 @@ Everything is an environment variable. Defaults work out of the box.
 - XE_SERVE_FORCE_SPIRV - force the portable SPIR-V kernels instead of
   the AOT `bmg_g21`/`bmg_g31` binaries (default 0)
 
-The server has **no authentication**. Keep it on localhost or a
-private network, or front it with an authenticating gateway.
+The server has **no authentication** by default. Keep it on
+localhost or a private network, or front it with an authenticating
+gateway, or set `XE_SERVE_API_KEY`.
 
 ## Ports
 
@@ -92,7 +113,7 @@ docker run -d --name xe-serve --device /dev/dri \
   -v xe-serve-data:/data \
   -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
   -e XE_SERVE_MTP_K=1 -e XE_SERVE_MAX_CONCURRENT=8 \
-  ghcr.io/dtandersen/xe-serve:0.4.2
+  ghcr.io/dtandersen/xe-serve:0.5.0
 ```
 
 First start downloads the checkpoint (~20 GiB for XeBit4), then
@@ -106,15 +127,15 @@ From the repo root:
 
 ```sh
 docker buildx build ./images/xe-serve -t xe-serve:local \
-  --build-arg XE_SERVE_REF=v0.4.2
+  --build-arg XE_SERVE_REF=v0.5.0
 ```
 
 Build args:
 
-- XE_SERVE_REF - upstream release tag to build (default `v0.4.2`).
+- XE_SERVE_REF - upstream release tag to build (default `v0.5.0`).
   Tag pushes to this repo build that release; see
   `.github/workflows/xe-serve.yaml`.
-- XE_SERVE_KERNELS_SHA256 - SHA256 of the prebuilt kernel pack
-  `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the `v0.4.2`
-  pack). A new upstream release needs its pack's hash here.
+- XE_SERVE_KERNELS_SHA256 - SHA256 of the prebuilt 19-module kernel
+  pack `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the
+  `v0.5.0` pack). A new upstream release needs its pack's hash here.
 - UBUNTU_RELEASE - base image release (default `26.04`).
