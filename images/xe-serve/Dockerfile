@@ -6,13 +6,15 @@
 # userspace (same pinned compute-runtime as images/xestrata).
 
 ARG UBUNTU_RELEASE=26.04
-# Upstream release tag, e.g. v0.5.0. The kernel pack asset is named
+# Upstream release tag, e.g. v0.6.0. The kernel pack asset is named
 # xe-serve-kernels-<tag>.tar.gz and its SHA256 is pinned below.
-# v0.5.0 ships 19 kernel modules (incl. the new qwen4_i8_tiers,
-# qwen4_loop and qwen4_vision packs); a v0.5.0 binary against a stale
-# v0.4.x kernel pack fails kernel symbol lookup at model load.
-ARG XE_SERVE_REF=v0.5.0
-ARG XE_SERVE_KERNELS_SHA256=bbe419b25d15a02f7140f6135a823588c7c0a7b48dc604223b21c7b5bdbaba3c
+# v0.6.0 ships 19 kernel modules (incl. qwen4_i8_tiers,
+# qwen4_loop and qwen4_vision packs); it changed the kernel ABI of
+# qwen4_moe_reduce_add_shared_bf16 (6 -> 7 args), so a v0.6.0 binary
+# against a stale v0.5.x kernel pack is rejected by the versioned
+# v0.6.0-abi2 stamp and fails kernel symbol lookup at model load.
+ARG XE_SERVE_REF=v0.6.0
+ARG XE_SERVE_KERNELS_SHA256=f84615b84094b174e87df2e8484cf459d35fd82d9ad54dbbd406110696a2686e
 
 FROM ubuntu:${UBUNTU_RELEASE} AS build
 ARG XE_SERVE_REF

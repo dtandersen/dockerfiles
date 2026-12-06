@@ -43,6 +43,11 @@ num() {
 
 MAX_SEQ="${XE_SERVE_MAX_SEQ:-32768}"
 KV_DTYPE="${XE_SERVE_KV_DTYPE:-bf16}"
+KV_QUANT="${XE_SERVE_KV_QUANT:-}"
+VRAM_CAP="${XE_SERVE_VRAM_CAP:-}"
+MOE_CACHE_SLOTS="${XE_SERVE_MOE_CACHE_SLOTS:-}"
+MOE_CACHE_POLICY="${XE_SERVE_MOE_CACHE_POLICY:-}"
+MOE_HOST_GB="${XE_SERVE_MOE_HOST_GB:-}"
 TP="${XE_SERVE_TP:-1}"
 MAX_CONCURRENT="${XE_SERVE_MAX_CONCURRENT:-1}"
 MTP_K="${XE_SERVE_MTP_K:-0}"
@@ -89,6 +94,15 @@ case "${KV_DTYPE}" in
   *) echo "XE_SERVE_KV_DTYPE must be bf16|bf16-shared|int8-shared, got '${KV_DTYPE}'" >&2; exit 1 ;;
 esac
 
+case "${KV_QUANT}" in
+  ""|bf16|int8) ;;
+  *) echo "XE_SERVE_KV_QUANT must be bf16|int8, got '${KV_QUANT}'" >&2; exit 1 ;;
+esac
+case "${MOE_CACHE_POLICY}" in
+  ""|global|per-layer|rrip) ;;
+  *) echo "XE_SERVE_MOE_CACHE_POLICY must be global|per-layer|rrip, got '${MOE_CACHE_POLICY}'" >&2; exit 1 ;;
+esac
+
 # Append "$@" to ARGS. Word-splitting at exec (SC2086 below) is
 # intentional, matching the values' existing handling.
 add_arg() {
@@ -107,6 +121,12 @@ ARGS="serve --model ${MODEL_DIR} --host ${HOST} --port ${PORT} --kernels ${KERNE
 [ -n "${XE_SERVE_DFLASH2:-}" ] && add_arg --dflash2 "${XE_SERVE_DFLASH2}"
 [ -n "${XE_SERVE_DFLASH2_LMHEAD:-}" ] && add_arg --dflash2-lmhead "${XE_SERVE_DFLASH2_LMHEAD}"
 [ -n "${XE_SERVE_DRAFT_K:-}" ] && add_arg --draft-k "${XE_SERVE_DRAFT_K}"
+[ -n "${XE_SERVE_DFLASH_VOCAB_MAP:-}" ] && add_arg --dflash-vocab-map "${XE_SERVE_DFLASH_VOCAB_MAP}"
+[ -n "${KV_QUANT}" ] && add_arg --kv-quant "${KV_QUANT}"
+[ -n "${VRAM_CAP}" ] && add_arg --vram-cap "${VRAM_CAP}"
+[ -n "${MOE_CACHE_SLOTS}" ] && add_arg --moe-cache-slots "${MOE_CACHE_SLOTS}"
+[ -n "${MOE_CACHE_POLICY}" ] && add_arg --moe-cache-policy "${MOE_CACHE_POLICY}"
+[ -n "${MOE_HOST_GB}" ] && add_arg --moe-host-gb "${MOE_HOST_GB}"
 [ -n "${XE_SERVE_SERVED_MODEL_NAME:-}" ] && add_arg --served-model-name "${XE_SERVE_SERVED_MODEL_NAME}"
 [ -n "${XE_SERVE_CORS_ORIGIN:-}" ] && add_arg --cors-origin "${XE_SERVE_CORS_ORIGIN}"
 [ -n "${XE_SERVE_LOOP:-}" ] && add_arg --loop "${XE_SERVE_LOOP}"
@@ -138,6 +158,11 @@ unset \
   XE_SERVE_KERNELS_DIR \
   XE_SERVE_MAX_SEQ \
   XE_SERVE_KV_DTYPE \
+  XE_SERVE_KV_QUANT \
+  XE_SERVE_VRAM_CAP \
+  XE_SERVE_MOE_CACHE_SLOTS \
+  XE_SERVE_MOE_CACHE_POLICY \
+  XE_SERVE_MOE_HOST_GB \
   XE_SERVE_TP \
   XE_SERVE_MAX_CONCURRENT \
   XE_SERVE_DEVICE \
@@ -152,6 +177,7 @@ unset \
   XE_SERVE_DFLASH2 \
   XE_SERVE_DFLASH2_LMHEAD \
   XE_SERVE_DRAFT_K \
+  XE_SERVE_DFLASH_VOCAB_MAP \
   XE_SERVE_SERVED_MODEL_NAME \
   XE_SERVE_CORS_ORIGIN \
   XE_SERVE_LOOP \

@@ -41,6 +41,32 @@
           "description": "KV cache dtype.",
           "enum": ["bf16", "bf16-shared", "int8-shared"]
         },
+        "kvQuant": {
+          "type": "string",
+          "description": "KV quant for Qwen4 MoE full-attention KV cache (v0.6.0+). Empty = bf16.",
+          "enum": ["", "bf16", "int8"]
+        },
+        "vramCap": {
+          "type": "string",
+          "description": "GiB VRAM budget for the MoE expert cache planner (v0.6.0+). Empty = auto." 
+        },
+        "moeCacheSlots": {
+          "type": "string",
+          "description": "MoE expert cache slots (v0.6.0+): auto, off, or 5..512. Empty = off. tp1 only, not with loop." 
+        },
+        "moeCachePolicy": {
+          "type": "string",
+          "description": "MoE cache policy (v0.6.0+): global, per-layer, or rrip. Empty = global default.",
+          "enum": ["", "global", "per-layer", "rrip"]
+        },
+        "moeHostGb": {
+          "type": "string",
+          "description": "Pinned host RAM in GiB or auto for the MoE expert cache (v0.6.0+). Empty = auto." 
+        },
+        "dflashVocabMap": {
+          "type": "string",
+          "description": "Qwen4 DFlash-2 vocab map (v0.6.0+). Requires dflash." 
+        },
         "tp": {
           "type": "integer",
           "description": "Tensor-parallel size, Qwen4 only.",

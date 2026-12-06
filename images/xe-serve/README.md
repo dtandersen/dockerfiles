@@ -46,7 +46,7 @@ to pre-fetch a checkpoint, e.g.:
 ```sh
 docker run --rm --entrypoint /opt/xe-serve/download-model.py \
   -v xe-serve-data:/data -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
-  ghcr.io/dtandersen/xe-serve:0.5.0
+  ghcr.io/dtandersen/xe-serve:0.6.0
 ```
 
 Set `XE_SERVE_HF_TOKEN` (or
@@ -72,6 +72,13 @@ Everything is an environment variable. Defaults work out of the box.
 - XE_SERVE_MAX_SEQ - context length (default 32768)
 - XE_SERVE_KV_DTYPE - `bf16|bf16-shared|int8-shared` (default `bf16`;
   Qwen4 and TP>1 accept `bf16` only)
+- XE_SERVE_KV_QUANT - `bf16|int8` (default: empty = `bf16`; Qwen4 MoE
+  full-attention KV cache, `int8` halves KV VRAM and is lossy)
+- XE_SERVE_VRAM_CAP - GiB VRAM budget for the MoE cache planner (default: empty = auto; must be > 0)
+- XE_SERVE_MOE_CACHE_SLOTS / XE_SERVE_MOE_CACHE_POLICY /
+  XE_SERVE_MOE_HOST_GB - three-tier MoE expert cache
+  (default: empty = off; slots `auto|off|5..512`, policy
+  `global|per-layer|rrip`, host `GiB|auto`; tp1 only, not with `--loop`; only useful below ~19 GiB total)
 - XE_SERVE_TP - tensor-parallel size, Qwen4 only (default 1; needs one
   GPU per rank and `XE_SERVE_DEVICES` if ranks are not `0..TP-1`)
 - XE_SERVE_DEVICES - comma-separated Level Zero device indices
@@ -90,10 +97,11 @@ Everything is an environment variable. Defaults work out of the box.
   (1..7; mutually exclusive with `--mtp-k`)
 - XE_SERVE_DFLASH2 / XE_SERVE_DFLASH2_LMHEAD / XE_SERVE_DRAFT_K -
   Qwen3.8 DFlash-2 drafter dir, C-INT4 lm_head, draft K (1..7)
+- XE_SERVE_DFLASH_VOCAB_MAP - Qwen4 DFlash-2 vocab map (requires XE_SERVE_DFLASH)
 - XE_SERVE_LOOP / XE_SERVE_LOOP_DEPTH - experimental Looped-Qwen4
   adapter (default off; otherwise an explicit adapter path passed
-  to `--loop`; depth 1..3, default bundle 3; requires
-  `XE_SERVE_MAX_CONCURRENT=1` when depth > 1)
+  to `--loop`; depth 1..3, default bundle 3; v0.6.0 allows
+  `XE_SERVE_MAX_CONCURRENT=2..4` with loop)
 - XE_SERVE_VISION - native Qwen4 vision (default: empty = auto;
   `1` = `--vision`, `0` = `--no-vision` to save ~1 GiB VRAM)
 - XE_API_KEY - Bearer API key, read by the server from the
@@ -135,7 +143,7 @@ docker run -d --name xe-serve --device /dev/dri \
   -v xe-serve-data:/data \
   -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
   -e XE_SERVE_MTP_K=1 -e XE_SERVE_MAX_CONCURRENT=8 \
-  ghcr.io/dtandersen/xe-serve:0.5.0
+  ghcr.io/dtandersen/xe-serve:0.6.0
 ```
 
 First start downloads any missing checkpoint files (~20 GiB for
@@ -150,15 +158,16 @@ From the repo root:
 
 ```sh
 docker buildx build ./images/xe-serve -t xe-serve:local \
-  --build-arg XE_SERVE_REF=v0.5.0
+  --build-arg XE_SERVE_REF=v0.6.0
 ```
 
 Build args:
 
-- XE_SERVE_REF - upstream release tag to build (default `v0.5.0`).
+- XE_SERVE_REF - upstream release tag to build (default `v0.6.0`).
   Tag pushes to this repo build that release; see
   `.github/workflows/xe-serve.yaml`.
 - XE_SERVE_KERNELS_SHA256 - SHA256 of the prebuilt 19-module kernel
   pack `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the
-  `v0.5.0` pack). A new upstream release needs its pack's hash here.
+  `v0.6.0` pack). A new upstream release needs its pack's hash here.
+  v0.6.0 changed the kernel ABI, so the binary and pack must match.
 - UBUNTU_RELEASE - base image release (default `26.04`).

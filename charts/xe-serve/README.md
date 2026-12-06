@@ -7,7 +7,7 @@ with an OpenAI-compatible API. It is built on the TrueCharts
 
 xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`)
 of Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B,
-plus native NVFP4/MXFP8 Inkling-2-Mini. v0.5.0 adds the four-tier
+plus native NVFP4/MXFP8 Inkling-2-Mini. v0.6.0 changes the kernel ABI and adds the three-tier MoE expert cache and int8 KV; the ABI is versioned so a stale v0.5.x kernel pack is rejected fail-closed. v0.5.0 adds the four-tier
 Qwen4-35B-A3B W8A16 ladder (`XeBit4.3` / `XeBit4.9` / `XeBit6.1` /
 `XeBit8.6`); the legacy `XeBit4` checkpoints remain supported by
 the same binary. It is unrelated to [xestrata](../xestrata/) — the
@@ -25,12 +25,12 @@ SHA256-verified prebuilt 19-module kernel pack (AOT `bmg_g21` +
 (pinned to the same compute-runtime as `xestrata`). The build
 workflow tags by branch (`main`) and commit SHA; upstream releases
 are selected by the Dockerfile `XE_SERVE_REF` build arg, and a
-release tag (`xe-serve-v0.5.0`) publishes image tag `0.5.0`.
+release tag (`xe-serve-v0.6.0`) publishes image tag `0.6.0`.
 `appVersion` in `Chart.yaml` and the default `image.tag` track
 that release.
 
 ```text
-ghcr.io/dtandersen/xe-serve:0.5.0
+ghcr.io/dtandersen/xe-serve:0.6.0
 ```
 
 ## Values
@@ -61,7 +61,7 @@ mount a pre-downloaded checkpoint instead. The server always listens on containe
 to it (`/v1` is the OpenAI-compatible base URL, `/health` is the
 probe endpoint). The server has **no authentication** unless
 `XE_API_KEY` is supplied from a Secret in the release values; keep
-it on a private network or front it with an authenticating gateway. The startup probe allows ~2 hours
+it on a private network or front it with an authenticating gateway. The balanced B70 setup (XeBit4.9, 3x128K slots, BF16 KV) sets only maxSeq/maxConcurrent/mtpK/vision — int8 KV, MoE cache, and vram-cap are off by default and only useful below ~19 GiB total. The startup probe allows ~2 hours
 to cover a first-start download of missing files. v0.5.0 auto-selects
 `prefillChunk=2048` when `maxSeq >= 2048` (`+0.43 GiB` arena);
 `prefillChunk: 0` therefore means the new auto behaviour.

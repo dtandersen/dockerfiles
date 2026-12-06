@@ -19,6 +19,20 @@ xeServe:
   maxSeq: 32768
   # bf16|bf16-shared|int8-shared. Qwen4 and tp > 1 accept bf16 only.
   kvDtype: bf16
+  # v0.6.0+: int8 halves full-attention KV VRAM (Qwen4 MoE only,
+  # lossy vs bf16). Empty = server default (bf16).
+  kvQuant: ""
+  # v0.6.0+: GiB VRAM budget for the MoE expert cache planner
+  # (XE_VRAM_CAP_GIB, >0). Empty = auto.
+  vramCap: ""
+  # v0.6.0+: MoE expert cache slots auto|off|5..512 (tp1 only,
+  # not with --loop). Empty = off. Only useful below ~19 GiB total.
+  moeCacheSlots: ""
+  # v0.6.0+: global|per-layer|rrip. Requires moeCacheSlots.
+  moeCachePolicy: ""
+  # v0.6.0+: pinned host RAM in GiB or "auto" for moeCacheSlots.
+  # Empty = server default (auto when slots set).
+  moeHostGb: ""
   # Tensor-parallel size, Qwen4 only. Needs one GPU per rank.
   tp: 1
   # Comma-separated device indices, e.g. "0,1". Empty = 0..tp-1.
@@ -39,9 +53,11 @@ xeServe:
   # inside the model directory.
   ngramTable: ""
   # Optional Qwen4 DFlash-2 drafter directory (mutually exclusive
-  # with mtpK) and its K (1..7).
+  # with mtpK) and its K (1..7). --dflash needs maxConcurrent 1.
   dflash: ""
   dflashK: ""
+  # Optional Qwen4 DFlash-2 vocab map (requires dflash).
+  dflashVocabMap: ""
   # Optional Qwen3.8 DFlash-2 drafter directory, C-INT4 lm_head file,
   # and draft K (1..7).
   dflash2: ""
@@ -49,7 +65,7 @@ xeServe:
   draftK: ""
   # Optional experimental Looped-Qwen4 adapter (v0.5.0+). Values:
   # "" = off, otherwise an explicit adapter path passed to --loop.
-  # Requires maxConcurrent 1 when loopDepth > 1. v0.5.0-only flag.
+  # v0.6.0 allows maxConcurrent 2..4 with loop.
   loop: ""
   # Looped-Qwen4 depth 1..3. Empty = bundle default (3). Requires loop.
   loopDepth: ""
@@ -87,7 +103,7 @@ xeServe:
 
 image:
   repository: ghcr.io/dtandersen/xe-serve
-  tag: "0.5.0"
+  tag: "0.6.0"
   pullPolicy: IfNotPresent
 
 persistence:
@@ -127,6 +143,11 @@ workload:
             XE_SERVE_PORT: "{{ .Values.xeServe.port }}"
             XE_SERVE_MAX_SEQ: "{{ .Values.xeServe.maxSeq }}"
             XE_SERVE_KV_DTYPE: "{{ .Values.xeServe.kvDtype }}"
+            XE_SERVE_KV_QUANT: "{{ .Values.xeServe.kvQuant }}"
+            XE_SERVE_VRAM_CAP: "{{ .Values.xeServe.vramCap }}"
+            XE_SERVE_MOE_CACHE_SLOTS: "{{ .Values.xeServe.moeCacheSlots }}"
+            XE_SERVE_MOE_CACHE_POLICY: "{{ .Values.xeServe.moeCachePolicy }}"
+            XE_SERVE_MOE_HOST_GB: "{{ .Values.xeServe.moeHostGb }}"
             XE_SERVE_TP: "{{ .Values.xeServe.tp }}"
             XE_SERVE_DEVICES: "{{ .Values.xeServe.devices }}"
             XE_SERVE_MAX_CONCURRENT: "{{ .Values.xeServe.maxConcurrent }}"
@@ -141,6 +162,7 @@ workload:
             XE_SERVE_DFLASH2: "{{ .Values.xeServe.dflash2 }}"
             XE_SERVE_DFLASH2_LMHEAD: "{{ .Values.xeServe.dflash2Lmhead }}"
             XE_SERVE_DRAFT_K: "{{ .Values.xeServe.draftK }}"
+            XE_SERVE_DFLASH_VOCAB_MAP: "{{ .Values.xeServe.dflashVocabMap }}"
             XE_SERVE_SERVED_MODEL_NAME: "{{ .Values.xeServe.servedModelName }}"
             XE_SERVE_CORS_ORIGIN: "{{ .Values.xeServe.corsOrigin }}"
             XE_SERVE_LOOP: "{{ .Values.xeServe.loop }}"
