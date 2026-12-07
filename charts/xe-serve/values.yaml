@@ -116,7 +116,7 @@ xeServe:
 
 image:
   repository: ghcr.io/dtandersen/xe-serve
-  tag: "0.7.0"
+  tag: "0.7.1"
   pullPolicy: IfNotPresent
 
 persistence:

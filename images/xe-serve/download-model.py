@@ -19,10 +19,10 @@ Configuration (environment, overridable on the command line):
                         downloads; when empty, no auth header is sent.
 
 Each file is downloaded to a .part temp file inside a staging
-directory (a sibling of the destination, on the same filesystem),
-os.replace()d into the staging tree, and moved into the destination
-only once that file is complete -- so the destination never holds a
-partial file. config.json is moved last, so an interrupted run never
+directory inside the destination (same filesystem), os.replace()d
+into the staging tree, and moved into the destination only once that
+file is complete -- so the destination never holds a partial file.
+config.json is moved last, so an interrupted run never
 leaves a config.json next to missing shards. A staged file that
 already matches the expected size is moved in without re-downloading,
 so an interrupted run resumes instead of restarting.
@@ -66,8 +66,10 @@ def main(argv=None):
         print(f"Mount a pre-downloaded XeBit checkpoint directory at {dest}", file=sys.stderr)
         return 1
 
-    # Sibling of dest, so the final move stays on one filesystem.
-    staging = dest + ".tmp-download"
+    # Inside dest, not a sibling: dest may itself be a mountpoint
+    # (e.g. /data), where a sibling would land on a different
+    # filesystem and os.replace() would fail with EXDEV.
+    staging = os.path.join(dest, ".tmp-download")
 
     print(f"Checking {repo} against {dest} for missing files...")
     headers = {"User-Agent": "xe-serve-download-model/1.0"}

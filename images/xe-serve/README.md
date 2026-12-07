@@ -10,8 +10,9 @@ Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B
 raw BF16 checkpoints are rejected fail-closed — use llama.cpp or vLLM
 XPU for those.
 
-Upstream publishes no container image and no binary; this image builds
-the server from source in a multi-stage build and ships the binary
+Upstream publishes source, a kernel pack, and (since v0.7.1) an
+official container image, but no binary; this image builds the
+server from source in a multi-stage build and ships the binary
 plus the SHA256-verified prebuilt kernel pack (AOT `bmg_g21` +
 `bmg_g31` + portable SPIR-V) with the Intel Level Zero userspace
 pinned to the same compute-runtime as `xestrata`.
@@ -32,7 +33,7 @@ with a size that doesn't match the listing. Files already in place
 are left alone, so a populated volume only costs one listing request
 and never re-downloads, and extra files (e.g. a locally built N-gram
 table) are kept. Each missing file is downloaded to a `.part` temp
-file in a staging directory next to the checkpoint and moved into
+file in a hidden staging directory inside the checkpoint and moved into
 place only once complete, `config.json` last, so an interrupted
 download never leaves a partial file — or a config.json next to
 missing shards — in the checkpoint. Staged files survive an
@@ -46,7 +47,7 @@ to pre-fetch a checkpoint, e.g.:
 ```sh
 docker run --rm --entrypoint /opt/xe-serve/download-model.py \
   -v xe-serve-data:/data -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
-  ghcr.io/dtandersen/xe-serve:0.7.0
+  ghcr.io/dtandersen/xe-serve:0.7.1
 ```
 
 Set `XE_SERVE_HF_TOKEN` (or
@@ -153,7 +154,7 @@ docker run -d --name xe-serve --device /dev/dri \
   -v xe-serve-data:/data \
   -e XE_SERVE_MODEL_REPO=SergiioB/Qwen4-35B-A3B-XeBit4 \
   -e XE_SERVE_MTP_K=1 -e XE_SERVE_MAX_CONCURRENT=8 \
-  ghcr.io/dtandersen/xe-serve:0.7.0
+  ghcr.io/dtandersen/xe-serve:0.7.1
 ```
 
 First start downloads any missing checkpoint files (~20 GiB for
@@ -168,17 +169,17 @@ From the repo root:
 
 ```sh
 docker buildx build ./images/xe-serve -t xe-serve:local \
-  --build-arg XE_SERVE_REF=v0.7.0
+  --build-arg XE_SERVE_REF=v0.7.1
 ```
 
 Build args:
 
-- XE_SERVE_REF - upstream release tag to build (default `v0.7.0`).
+- XE_SERVE_REF - upstream release tag to build (default `v0.7.1`).
   Tag pushes to this repo build that release; see
   `.github/workflows/xe-serve.yaml`.
 - XE_SERVE_KERNELS_SHA256 - SHA256 of the prebuilt 19-module kernel
   pack `xe-serve-kernels-<XE_SERVE_REF>.tar.gz` (default: the
-  `v0.7.0` pack). A new upstream release needs its pack's hash here.
-  v0.7.0 changed the kernel ABI again (dead `qwen4_qsa_xmx_prefill`
-  removed, 101 → 100 kernels), so the binary and pack must match.
+  `v0.7.1` pack). A new upstream release needs its pack's hash here.
+  Each upstream release changes the kernel ABI, so the binary and
+  pack must match.
 - UBUNTU_RELEASE - base image release (default `26.04`).

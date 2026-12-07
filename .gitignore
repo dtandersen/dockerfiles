@@ -1,6 +1,10 @@
 # Helm chart dependency packages are vendored by CI (`helm dependency build`), not committed.
 *.tgz
 
+# Python bytecode (e.g. from importing download-model.py in tests)
+__pycache__/
+*.py[cod]
+
 # chart-releaser working directories
 .cr-release-packages/
 .cr-index/

@@ -8,12 +8,14 @@
 ARG UBUNTU_RELEASE=26.04
 # Upstream release tag, e.g. v0.7.0. The kernel pack asset is named
 # xe-serve-kernels-<tag>.tar.gz and its SHA256 is pinned below.
-# v0.7.0 removes the dead v1 qwen4_qsa_xmx_prefill kernel (101 -> 100
-# kernels, 57 files across 19 modules) and updates the QSA (GQA > 8),
-# PLE (2560), and i8-tier kernels, so a v0.6.0 pack is ABI-incompatible
-# and rejected by the versioned v0.7.0-abi1 stamp at model load.
-ARG XE_SERVE_REF=v0.7.0
-ARG XE_SERVE_KERNELS_SHA256=343a92430a1207faea6a4e261ee70d6aa6d9198eb0068207df0f4f706529052c
+# v0.7.1 enables Qwen3.8-Flash-Next (180B) native vision out of the
+# box (Battlemage Xe2 XMX DPAS vision kernels + 3D M-RoPE) and ships a
+# new 19-module kernel pack, so a v0.7.0 pack is ABI-incompatible
+# and rejected fail-closed. The binary and pack must move together;
+# this image still builds from source to keep the entrypoint, model
+# downloader, and XE_SERVE_* env translation the chart relies on.
+ARG XE_SERVE_REF=v0.7.1
+ARG XE_SERVE_KERNELS_SHA256=e51ede8161cfae421ef97c84f6d2f834b104772812dc81d273a7fb94ce523a9e
 
 FROM ubuntu:${UBUNTU_RELEASE} AS build
 ARG XE_SERVE_REF

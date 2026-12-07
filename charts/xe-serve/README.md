@@ -7,10 +7,10 @@ with an OpenAI-compatible API. It is built on the TrueCharts
 
 xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`)
 of Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B,
-plus native NVFP4/MXFP8 Inkling-2-Mini. v0.7.0 removes the dead v1
-`qwen4_qsa_xmx_prefill` kernel (101 → 100 kernels, 57 files across 19
-modules), so the kernel ABI changed again and a v0.6.0 pack is rejected
-fail-closed — chart and image must move together. v0.7.0 also fixes the
+plus native NVFP4/MXFP8 Inkling-2-Mini. v0.7.1 enables
+Qwen3.8-Flash-Next (180B) native vision out of the box and ships a
+new 19-module kernel pack, so a v0.7.0 pack is rejected
+fail-closed — chart and image must move together. v0.7.0 fixes the
 prefix-cache cold-run / Tier-2 parity bug (upstream PR #30 / issue #34)
 and adds pipeline parallelism (`--pp`) plus interleaved decode
 (`--decode-steps-per-prefill`), both off by default. v0.6.0 added the
@@ -23,21 +23,22 @@ rejected fail-closed; use llama.cpp or vLLM XPU for those.
 
 ## Image
 
-Upstream publishes source and a kernel pack only — there is **no
-upstream container image and no prebuilt binary**. The image lives in
-the dockerfiles repo at `images/xe-serve/`: a multi-stage build that
+Upstream publishes source, a kernel pack, and (since v0.7.1) an
+official container image, but no prebuilt binary. This image still
+builds from source in the dockerfiles repo at `images/xe-serve/`: a
+multi-stage build that
 compiles the server with CMake and ships the binary plus the
 SHA256-verified prebuilt 19-module kernel pack (AOT `bmg_g21` +
 `bmg_g31` + portable SPIR-V) and the Intel Level Zero userspace
 (pinned to the same compute-runtime as `xestrata`). The build
 workflow tags by branch (`main`) and commit SHA; upstream releases
 are selected by the Dockerfile `XE_SERVE_REF` build arg, and a
-release tag (`xe-serve-v0.7.0`) publishes image tag `0.7.0`.
+release tag (`xe-serve-v0.7.1`) publishes image tag `0.7.1`.
 `appVersion` in `Chart.yaml` and the default `image.tag` track
 that release.
 
 ```text
-ghcr.io/dtandersen/xe-serve:0.7.0
+ghcr.io/dtandersen/xe-serve:0.7.1
 ```
 
 ## Values
