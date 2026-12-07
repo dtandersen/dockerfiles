@@ -3,13 +3,9 @@
 # https://github.com/SergiioB/xe-serve#what-models-can-xe-serve-run
 
 xeServe:
-  # Hugging Face repo whose missing files are downloaded on start.
-  # Empty disables downloading and requires a pre-populated model
-  # volume.
-  modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4
-  # Optional Hugging Face token for the download (sent as Bearer;
-  # empty = no auth). Set it in the Helmfile release values, not here.
-  hfToken: ""
+  # Checkpoint directory inside the container. The chart deploys the
+  # official upstream image, which has no downloader: the directory
+  # must be pre-populated (e.g. /data/model on the data volume).
   # Must match persistence.data.mountPath + /model.
   modelDir: /data/model
   host: 0.0.0.0
@@ -115,8 +111,11 @@ xeServe:
   forceSpirv: false
 
 image:
-  repository: ghcr.io/dtandersen/xe-serve
-  tag: "0.7.1"
+  # Official upstream image (since v0.7.1). Its entrypoint is the
+  # xe-serve binary itself; the flags below are rendered from the
+  # xeServe values into a `serve` invocation.
+  repository: ghcr.io/sergiiob/xe-serve
+  tag: "v0.7.1"
   pullPolicy: IfNotPresent
 
 persistence:
@@ -148,52 +147,14 @@ workload:
     podSpec:
       containers:
         main:
-          env:
-            XE_SERVE_MODEL_REPO: "{{ .Values.xeServe.modelRepo }}"
-            XE_SERVE_HF_TOKEN: "{{ .Values.xeServe.hfToken }}"
-            XE_SERVE_MODEL_DIR: "{{ .Values.xeServe.modelDir }}"
-            XE_SERVE_HOST: "{{ .Values.xeServe.host }}"
-            XE_SERVE_PORT: "{{ .Values.xeServe.port }}"
-            XE_SERVE_MAX_SEQ: "{{ .Values.xeServe.maxSeq }}"
-            XE_SERVE_KV_DTYPE: "{{ .Values.xeServe.kvDtype }}"
-            XE_SERVE_KV_QUANT: "{{ .Values.xeServe.kvQuant }}"
-            XE_SERVE_VRAM_CAP: "{{ .Values.xeServe.vramCap }}"
-            XE_SERVE_MOE_CACHE_SLOTS: "{{ .Values.xeServe.moeCacheSlots }}"
-            XE_SERVE_MOE_CACHE_POLICY: "{{ .Values.xeServe.moeCachePolicy }}"
-            XE_SERVE_MOE_HOST_GB: "{{ .Values.xeServe.moeHostGb }}"
-            XE_SERVE_TP: "{{ .Values.xeServe.tp }}"
-            XE_SERVE_DEVICES: "{{ .Values.xeServe.devices }}"
-            XE_SERVE_PP: "{{ .Values.xeServe.pp }}"
-            XE_SERVE_PP_SPLIT: "{{ .Values.xeServe.ppSplit }}"
-            XE_SERVE_MAX_CONCURRENT: "{{ .Values.xeServe.maxConcurrent }}"
-            XE_SERVE_MTP_K: "{{ .Values.xeServe.mtpK }}"
-            XE_SERVE_SUFFIX_DRAFT: "{{ .Values.xeServe.suffixDraft }}"
-            XE_SERVE_DSPARK: "{{ .Values.xeServe.dspark }}"
-            XE_SERVE_PREFILL_CHUNK: "{{ .Values.xeServe.prefillChunk }}"
-            XE_SERVE_DECODE_STEPS_PER_PREFILL: "{{ .Values.xeServe.decodeStepsPerPrefill }}"
-            XE_SERVE_DEVICE: "{{ .Values.xeServe.device }}"
-            XE_SERVE_NGRAM_TABLE: "{{ .Values.xeServe.ngramTable }}"
-            XE_SERVE_DFLASH: "{{ .Values.xeServe.dflash }}"
-            XE_SERVE_DFLASH_K: "{{ .Values.xeServe.dflashK }}"
-            XE_SERVE_DFLASH2: "{{ .Values.xeServe.dflash2 }}"
-            XE_SERVE_DFLASH2_LMHEAD: "{{ .Values.xeServe.dflash2Lmhead }}"
-            XE_SERVE_DRAFT_K: "{{ .Values.xeServe.draftK }}"
-            XE_SERVE_DFLASH_VOCAB_MAP: "{{ .Values.xeServe.dflashVocabMap }}"
-            XE_SERVE_SERVED_MODEL_NAME: "{{ .Values.xeServe.servedModelName }}"
-            XE_SERVE_CORS_ORIGIN: "{{ .Values.xeServe.corsOrigin }}"
-            XE_SERVE_LOOP: "{{ .Values.xeServe.loop }}"
-            XE_SERVE_LOOP_DEPTH: "{{ .Values.xeServe.loopDepth }}"
-            XE_SERVE_VISION: "{{ .Values.xeServe.vision }}"
-            XE_SERVE_MAX_BODY_MB: "{{ .Values.xeServe.maxBodyMb }}"
-            XE_SERVE_SSE_KEEP_ALIVE_INTERVAL: "{{ .Values.xeServe.sseKeepAliveInterval }}"
-            XE_SERVE_PREFIX_CACHE_MB: "{{ .Values.xeServe.prefixCacheMb }}"
-            XE_SERVE_NO_PREFIX_CACHE: "{{ if .Values.xeServe.noPrefixCache }}1{{ else }}0{{ end }}"
-            XE_SERVE_BF16_HC: "{{ if .Values.xeServe.bf16Hc }}1{{ else }}0{{ end }}"
-            XE_SERVE_BF16_HEAD: "{{ if .Values.xeServe.bf16Head }}1{{ else }}0{{ end }}"
-            XE_SERVE_NO_THINK: "{{ if .Values.xeServe.noThink }}1{{ else }}0{{ end }}"
-            XE_SERVE_FORCE_SPIRV: "{{ if .Values.xeServe.forceSpirv }}1{{ else }}0{{ end }}"
+          # Upstream image has no entrypoint script: render the serve
+          # flags from the xeServe values here. Optional flags are
+          # emitted only when set (mirrors images/xe-serve/entrypoint.sh).
           command:
-            - /entrypoint.sh
+            - /bin/sh
+            - -c
+            - |
+              exec /usr/local/bin/xe-serve serve --model {{ .Values.xeServe.modelDir }} --host {{ .Values.xeServe.host }} --port {{ .Values.xeServe.port }} --kernels /opt/xe-serve/kernels --max-seq {{ .Values.xeServe.maxSeq }} --kv-dtype {{ .Values.xeServe.kvDtype }} --tp {{ .Values.xeServe.tp }} --max-concurrent {{ .Values.xeServe.maxConcurrent }} --device {{ .Values.xeServe.device }}{{ if ne (.Values.xeServe.mtpK | toString) "0" }} --mtp-k {{ .Values.xeServe.mtpK }}{{ end }}{{ if ne (.Values.xeServe.suffixDraft | toString) "0" }} --suffix-draft {{ .Values.xeServe.suffixDraft }}{{ end }}{{ if ne (.Values.xeServe.dspark | toString) "0" }} --dspark {{ .Values.xeServe.dspark }}{{ end }}{{ if ne (.Values.xeServe.prefillChunk | toString) "0" }} --prefill-chunk {{ .Values.xeServe.prefillChunk }}{{ end }}{{ if .Values.xeServe.decodeStepsPerPrefill }} --decode-steps-per-prefill {{ .Values.xeServe.decodeStepsPerPrefill }}{{ end }}{{ if .Values.xeServe.devices }} --devices {{ .Values.xeServe.devices }}{{ end }}{{ if .Values.xeServe.pp }} --pp {{ .Values.xeServe.pp }}{{ end }}{{ if .Values.xeServe.ppSplit }} --pp-split {{ .Values.xeServe.ppSplit }}{{ end }}{{ if .Values.xeServe.ngramTable }} --ngram-table {{ .Values.xeServe.ngramTable }}{{ end }}{{ if .Values.xeServe.dflash }} --dflash {{ .Values.xeServe.dflash }}{{ end }}{{ if .Values.xeServe.dflashK }} --dflash-k {{ .Values.xeServe.dflashK }}{{ end }}{{ if .Values.xeServe.dflash2 }} --dflash2 {{ .Values.xeServe.dflash2 }}{{ end }}{{ if .Values.xeServe.dflash2Lmhead }} --dflash2-lmhead {{ .Values.xeServe.dflash2Lmhead }}{{ end }}{{ if .Values.xeServe.draftK }} --draft-k {{ .Values.xeServe.draftK }}{{ end }}{{ if .Values.xeServe.dflashVocabMap }} --dflash-vocab-map {{ .Values.xeServe.dflashVocabMap }}{{ end }}{{ if .Values.xeServe.kvQuant }} --kv-quant {{ .Values.xeServe.kvQuant }}{{ end }}{{ if .Values.xeServe.vramCap }} --vram-cap {{ .Values.xeServe.vramCap }}{{ end }}{{ if .Values.xeServe.moeCacheSlots }} --moe-cache-slots {{ .Values.xeServe.moeCacheSlots }}{{ end }}{{ if .Values.xeServe.moeCachePolicy }} --moe-cache-policy {{ .Values.xeServe.moeCachePolicy }}{{ end }}{{ if .Values.xeServe.moeHostGb }} --moe-host-gb {{ .Values.xeServe.moeHostGb }}{{ end }}{{ if .Values.xeServe.servedModelName }} --served-model-name {{ .Values.xeServe.servedModelName }}{{ end }}{{ if .Values.xeServe.corsOrigin }} --cors-origin {{ .Values.xeServe.corsOrigin }}{{ end }}{{ if .Values.xeServe.loop }} --loop {{ .Values.xeServe.loop }}{{ end }}{{ if and .Values.xeServe.loopDepth (ne (.Values.xeServe.loopDepth | toString) "0") }} --loop-depth {{ .Values.xeServe.loopDepth }}{{ end }}{{ if eq (.Values.xeServe.vision | toString) "0" }} --no-vision{{ end }}{{ if eq (.Values.xeServe.vision | toString) "1" }} --vision{{ end }}{{ if ne (.Values.xeServe.maxBodyMb | toString) "0" }} --max-body-mb {{ .Values.xeServe.maxBodyMb }}{{ end }}{{ if .Values.xeServe.sseKeepAliveInterval }} --sse-keep-alive-interval {{ .Values.xeServe.sseKeepAliveInterval }}{{ end }}{{ if .Values.xeServe.noPrefixCache }} --no-prefix-cache{{ end }}{{ if .Values.xeServe.prefixCacheMb }} --prefix-cache-mb {{ .Values.xeServe.prefixCacheMb }}{{ end }}{{ if .Values.xeServe.bf16Hc }} --bf16-hc{{ end }}{{ if .Values.xeServe.bf16Head }} --bf16-head{{ end }}{{ if .Values.xeServe.noThink }} --no-think{{ end }}{{ if .Values.xeServe.forceSpirv }} --force-spirv{{ end }}
           probes:
             liveness:
               path: /health

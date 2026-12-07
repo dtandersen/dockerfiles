@@ -5,14 +5,17 @@ release:
 templates:
   - common.yaml
 tests:
-  - it: renders the entrypoint env from xeServe values
+  - it: renders the serve command from xeServe values
     set:
       xeServe:
-        modelRepo: SergiioB/Qwen4-35B-A3B-XeBit3.6m
-        hfToken: test-token
+        modelDir: /data/model
         maxSeq: 16384
+        kvQuant: int8
+        moeCacheSlots: auto
+        moeHostGb: "28"
         mtpK: 1
         maxConcurrent: 8
+        vision: "1"
         noThink: true
     # helm-unittest 1.2.1 numbers documents in reverse template order:
     # 0=Deployment, 1=Service, 2=PVC. isKind guards fail loudly if that changes.
@@ -21,54 +24,34 @@ tests:
       - isKind:
           of: Deployment
       - equal:
-          path: spec.template.spec.containers[0].command[0]
-          value: /entrypoint.sh
-      - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/dtandersen/xe-serve:0.7.1
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_MODEL_REPO
-            value: SergiioB/Qwen4-35B-A3B-XeBit3.6m
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_HF_TOKEN
-            value: test-token
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_MAX_SEQ
-            value: "16384"
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_MTP_K
-            value: "1"
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_MAX_CONCURRENT
-            value: "8"
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_NO_THINK
-            value: "1"
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_PP
-            value: ""
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: XE_SERVE_DECODE_STEPS_PER_PREFILL
-            value: ""
+          value: ghcr.io/sergiiob/xe-serve:v0.7.1
+      - equal:
+          path: spec.template.spec.containers[0].command[0]
+          value: /bin/sh
+      - equal:
+          path: spec.template.spec.containers[0].command[1]
+          value: -c
+      - equal:
+          path: spec.template.spec.containers[0].command[2]
+          value: "exec /usr/local/bin/xe-serve serve --model /data/model --host 0.0.0.0 --port 8000 --kernels /opt/xe-serve/kernels --max-seq 16384 --kv-dtype bf16 --tp 1 --max-concurrent 8 --device 0 --mtp-k 1 --kv-quant int8 --moe-cache-slots auto --moe-host-gb 28 --vision --no-think\n"
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet.path
           value: /health
+
+  - it: omits optional flags when unset or zero
+    set:
+      xeServe:
+        mtpK: 0
+        kvQuant: ""
+        vision: ""
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.containers[0].command[2]
+          value: "exec /usr/local/bin/xe-serve serve --model /data/model --host 0.0.0.0 --port 8000 --kernels /opt/xe-serve/kernels --max-seq 32768 --kv-dtype bf16 --tp 1 --max-concurrent 1 --device 0\n"
 
   - it: serves Service port 80 to targetPort 8000
     documentIndex: 1

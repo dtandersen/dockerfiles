@@ -23,34 +23,27 @@ rejected fail-closed; use llama.cpp or vLLM XPU for those.
 
 ## Image
 
-Upstream publishes source, a kernel pack, and (since v0.7.1) an
-official container image, but no prebuilt binary. This image still
-builds from source in the dockerfiles repo at `images/xe-serve/`: a
-multi-stage build that
-compiles the server with CMake and ships the binary plus the
-SHA256-verified prebuilt 19-module kernel pack (AOT `bmg_g21` +
-`bmg_g31` + portable SPIR-V) and the Intel Level Zero userspace
-(pinned to the same compute-runtime as `xestrata`). The build
-workflow tags by branch (`main`) and commit SHA; upstream releases
-are selected by the Dockerfile `XE_SERVE_REF` build arg, and a
-release tag (`xe-serve-v0.7.1`) publishes image tag `0.7.1`.
-`appVersion` in `Chart.yaml` and the default `image.tag` track
-that release.
+The chart deploys the official upstream container image (published
+since v0.7.1); no source build is involved. Its entrypoint is the
+`xe-serve` binary itself, so the chart renders the `serve`
+invocation directly from the `xeServe` values below (the binary and
+its kernel pack live at `/usr/local/bin/xe-serve` and
+`/opt/xe-serve/kernels` in the image). The source-built image in
+`images/xe-serve/` is retained only for `download-model.py`, used to
+pre-populate a checkpoint directory on the host.
 
 ```text
-ghcr.io/dtandersen/xe-serve:0.7.1
+ghcr.io/sergiiob/xe-serve:v0.7.1
 ```
 
 ## Values
 
-The server is configured under `xeServe` (all values forward to the
-image entrypoint as `XE_SERVE_*` env vars):
+The server is configured under `xeServe` (each value becomes a
+`serve` CLI flag; empty/zero values are omitted):
 
 ```yaml
 xeServe:
-  modelRepo: SergiioB/Qwen4-35B-A3B-XeBit4  # missing files downloaded on start
-  hfToken: ""                    # optional HF Bearer token for the download
-  modelDir: /data/model        # must match persistence.data.mountPath + /model
+  modelDir: /data/model        # checkpoint dir; must be pre-populated
   maxSeq: 32768
   kvDtype: bf16                # bf16|bf16-shared|int8-shared
   tp: 1                        # Qwen4 only; one GPU per rank
@@ -58,19 +51,17 @@ xeServe:
   mtpK: 0                      # Qwen4 MTP speculative decode, 0..7
 ```
 
-`modelRepo` files missing from the `data` volume are downloaded on
-every start (~20 GiB for XeBit4); files already in place are skipped,
-so a populated volume only costs one listing request. If Hugging
-Face is unreachable the download warns and the server starts from
-whatever is already in the volume, failing only when no
-`config.json` is present at all. Set it empty to
-mount a pre-downloaded checkpoint instead. The server always listens on container port
+The upstream image has no model downloader: the checkpoint
+(`config.json` plus safetensors) must already be present in
+`modelDir` when the pod starts. Pre-populate it on the host with
+`images/xe-serve/download-model.py` (stdlib-only Hugging Face
+snapshot top-up; see that README). The server always listens on container port
 `8000` — there is no port override — and the Service maps port `80`
 to it (`/v1` is the OpenAI-compatible base URL, `/health` is the
 probe endpoint). The server has **no authentication** unless
 `XE_API_KEY` is supplied from a Secret in the release values; keep
 it on a private network or front it with an authenticating gateway. The balanced B70 setup (XeBit4.9, 3x128K slots, BF16 KV) sets only maxSeq/maxConcurrent/mtpK/vision — int8 KV, MoE cache, vram-cap, pp, and decode-steps-per-prefill are off by default and only useful below ~19 GiB total (pp additionally rejects mtp-k > 0, so it stays off with speculative decode). The startup probe allows ~2 hours
-to cover a first-start download of missing files. v0.5.0 auto-selects
+for a slow model load. v0.5.0 auto-selects
 `prefillChunk=2048` when `maxSeq >= 2048` (`+0.43 GiB` arena);
 `prefillChunk: 0` therefore means the new auto behaviour.
 
@@ -93,8 +84,10 @@ GPUs (`gpu.intel.com/xe: 2`) and the `bf16` KV dtype. All other
 values are supplied by the TrueCharts common chart (see its
 [documentation](https://truecharts.org/common/) for `persistence`,
 `service`, `ingress`, `certificate`, `extraTpl`, and security
-contexts). The full `XE_SERVE_*` env list lives in
-[images/xe-serve/README.md](../images/xe-serve/README.md).
+contexts). The flag reference lives in the upstream
+[README](https://github.com/SergiioB/xe-serve#essential-flags); the
+former `XE_SERVE_*` env mapping is preserved in
+`images/xe-serve/entrypoint.sh`.
 
 ## Helmfile
 

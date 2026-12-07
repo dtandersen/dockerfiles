@@ -7,16 +7,8 @@
   "properties": {
     "xeServe": {
       "type": "object",
-      "description": "xe-serve-specific settings (all forwarded to the image entrypoint as XE_SERVE_* env vars).",
+      "description": "xe-serve-specific settings (rendered as CLI flags on the upstream image's serve command).",
       "properties": {
-        "modelRepo": {
-          "type": "string",
-          "description": "Hugging Face repo whose missing files are downloaded on start. Empty disables downloading."
-        },
-        "hfToken": {
-          "type": "string",
-          "description": "Hugging Face token for the download (sent as Bearer; empty = no auth). Set via Helmfile release values, never in this chart's defaults."
-        },
         "modelDir": {
           "type": "string",
           "description": "Container path for the checkpoint directory; must match persistence.data.mountPath + /model."
@@ -27,7 +19,7 @@
         },
         "port": {
           "type": "integer",
-          "description": "Container listen port. The image entrypoint always passes this to the server.",
+          "description": "Container listen port, passed to the server as --port.",
           "minimum": 1,
           "maximum": 65535
         },
