@@ -7,10 +7,9 @@ with an OpenAI-compatible API. It is built on the TrueCharts
 
 xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`)
 of Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B,
-plus native NVFP4/MXFP8 Inkling-2-Mini. v0.10.0 ships a new
-22-module Xe2 kernel pack (66 files, incl. `qwen4_kv_int4` /
-multislot packed-KV) and raises the prefill-chunk ceiling to
-8192; v0.9.0 added unified paged KV, on by default at
+plus native NVFP4/MXFP8 Inkling-2-Mini. v0.11.0 ships a new
+25-module Xe2 kernel pack (75 files, incl. `qwen4_kv_manifold`)
+and adds opt-in ManifoldKV (`manifold_2b|3b|4b|5b`); v0.9.0 added unified paged KV, on by default at
 `--max-concurrent > 1`, so an older pack is rejected fail-closed —
 chart and image must move together. v0.7.1 enables
 Qwen3.8-Flash-Next (180B) native vision out of the box. v0.7.0 fixes the
@@ -36,7 +35,7 @@ its kernel pack live at `/usr/local/bin/xe-serve` and
 pre-populate a checkpoint directory on the host.
 
 ```text
-ghcr.io/sergiiob/xe-serve:v0.10.0
+ghcr.io/sergiiob/xe-serve:v0.11.0
 ```
 
 ## Values
