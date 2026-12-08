@@ -7,9 +7,11 @@ with an OpenAI-compatible API. It is built on the TrueCharts
 
 xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`)
 of Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B,
-plus native NVFP4/MXFP8 Inkling-2-Mini. v0.9.0 ships a new 0-spill
-19-module Xe2 kernel pack (and unified paged KV, on by default at
-`--max-concurrent > 1`), so an older pack is rejected fail-closed —
+plus native NVFP4/MXFP8 Inkling-2-Mini. v0.10.0 ships a new
+22-module Xe2 kernel pack (66 files, incl. `qwen4_kv_int4` /
+multislot packed-KV) and raises the prefill-chunk ceiling to
+8192; v0.9.0 added unified paged KV, on by default at
+`--max-concurrent > 1`, so an older pack is rejected fail-closed —
 chart and image must move together. v0.7.1 enables
 Qwen3.8-Flash-Next (180B) native vision out of the box. v0.7.0 fixes the
 prefix-cache cold-run / Tier-2 parity bug (upstream PR #30 / issue #34)
@@ -34,7 +36,7 @@ its kernel pack live at `/usr/local/bin/xe-serve` and
 pre-populate a checkpoint directory on the host.
 
 ```text
-ghcr.io/sergiiob/xe-serve:v0.9.0
+ghcr.io/sergiiob/xe-serve:v0.10.0
 ```
 
 ## Values
@@ -48,8 +50,8 @@ xeServe:
   maxSeq: 32768
   kvDtype: bf16                # bf16|bf16-shared|int8-shared
   tp: 1                        # Qwen4 only; one GPU per rank
-  maxConcurrent: 1             # Qwen4 only, 1..8
-  mtpK: 0                      # Qwen4 MTP speculative decode, 0..7
+  maxConcurrent: 1             # Qwen4 only (upper bound is the binary's)
+  mtpK: 0                      # Qwen4 MTP speculative decode (0 = off; upper bound is the binary's)
   mtpWeights: ""               # Qwen4 MTP head file (--mtp-weights, v0.8.1+)
 ```
 
@@ -63,8 +65,9 @@ to it (`/v1` is the OpenAI-compatible base URL, `/health` is the
 probe endpoint). The server has **no authentication** unless
 `XE_API_KEY` is supplied from a Secret in the release values; keep
 it on a private network or front it with an authenticating gateway. The balanced B70 setup (XeBit4.9, 3x128K slots, BF16 KV) sets only maxSeq/maxConcurrent/mtpK/vision — int8 KV, MoE cache, vram-cap, pp, and decode-steps-per-prefill are off by default and only useful below ~19 GiB total (pp additionally rejects mtp-k > 0, so it stays off with speculative decode). The startup probe allows ~2 hours
-for a slow model load. v0.5.0 auto-selects
-`prefillChunk=2048` when `maxSeq >= 2048` (`+0.43 GiB` arena);
+for a slow model load. With `prefillChunk: 0` the binary picks the
+chunk size itself (4096 when the card has ≥3.5 GiB of headroom,
+up to 8192);
 `prefillChunk: 0` therefore means the new auto behaviour.
 
 GPU, memory, and placement defaults target a single B70 (32 GB):
