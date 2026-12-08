@@ -28,18 +28,9 @@ fi
 
 test -f "${MODEL_DIR}/config.json" || { echo "config.json missing in ${MODEL_DIR} after download" >&2; exit 1; }
 
-num() {
-  # $1 = name, $2 = value, $3 = min, $4 = max (empty = unbounded)
-  if ! [ "$2" -eq "$2" ] 2>/dev/null; then
-    echo "$1 must be a number, got '$2'" >&2; exit 1
-  fi
-  if [ "$2" -lt "$3" ]; then
-    echo "$1 must be >= $3, got $2" >&2; exit 1
-  fi
-  if [ -n "$4" ] && [ "$2" -gt "$4" ]; then
-    echo "$1 must be <= $4, got $2" >&2; exit 1
-  fi
-}
+# No range/enum validation here on purpose: the binary is the
+# source of truth for what each knob accepts, so pass values through
+# verbatim and let it reject anything invalid.
 
 MAX_SEQ="${XE_SERVE_MAX_SEQ:-32768}"
 KV_DTYPE="${XE_SERVE_KV_DTYPE:-bf16}"
@@ -71,58 +62,6 @@ NO_PREFIX_CACHE="${XE_SERVE_NO_PREFIX_CACHE:-0}"
 BF16_HC="${XE_SERVE_BF16_HC:-0}"
 BF16_HEAD="${XE_SERVE_BF16_HEAD:-0}"
 
-num XE_SERVE_PORT "${PORT}" 1 65535
-num XE_SERVE_MAX_SEQ "${MAX_SEQ}" 1 ""
-num XE_SERVE_TP "${TP}" 1 ""
-num XE_SERVE_MAX_CONCURRENT "${MAX_CONCURRENT}" 1 8
-num XE_SERVE_MTP_K "${MTP_K}" 0 7
-num XE_SERVE_SUFFIX_DRAFT "${SUFFIX_DRAFT}" 0 7
-num XE_SERVE_DSPARK "${DSPARK}" 0 7
-num XE_SERVE_PREFILL_CHUNK "${PREFILL_CHUNK}" 0 2048
-num XE_SERVE_DEVICE "${DEVICE}" 0 ""
-num XE_SERVE_MAX_BODY_MB "${MAX_BODY_MB}" 0 ""
-num XE_SERVE_NO_PREFIX_CACHE "${NO_PREFIX_CACHE}" 0 1
-num XE_SERVE_BF16_HC "${BF16_HC}" 0 1
-num XE_SERVE_BF16_HEAD "${BF16_HEAD}" 0 1
-
-if [ -n "${XE_SERVE_DFLASH_K:-}" ]; then num XE_SERVE_DFLASH_K "${XE_SERVE_DFLASH_K}" 1 7; fi
-if [ -n "${XE_SERVE_DRAFT_K:-}" ]; then num XE_SERVE_DRAFT_K "${XE_SERVE_DRAFT_K}" 1 7; fi
-if [ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ]; then num XE_SERVE_LOOP_DEPTH "${LOOP_DEPTH}" 1 3; fi
-if [ -n "${SSE_KEEP_ALIVE_INTERVAL}" ]; then num XE_SERVE_SSE_KEEP_ALIVE_INTERVAL "${SSE_KEEP_ALIVE_INTERVAL}" 0 ""; fi
-if [ -n "${PREFIX_CACHE_MB}" ]; then num XE_SERVE_PREFIX_CACHE_MB "${PREFIX_CACHE_MB}" 0 262144; fi
-case "${PP}" in
-  ""|auto) ;;
-  *) num XE_SERVE_PP "${PP}" 1 8 ;;
-esac
-if [ -n "${PP_SPLIT}" ]; then
-  case "${PP}" in
-    ""|auto|1) echo "XE_SERVE_PP_SPLIT requires XE_SERVE_PP N with N >= 2" >&2; exit 1 ;;
-  esac
-fi
-if [ -n "${DECODE_STEPS_PER_PREFILL}" ]; then num XE_SERVE_DECODE_STEPS_PER_PREFILL "${DECODE_STEPS_PER_PREFILL}" 1 64; fi
-if [ "${DECODE_STEPS_PER_PREFILL:-1}" != "1" ] && [ "${MAX_CONCURRENT}" -lt 2 ]; then
-  echo "XE_SERVE_DECODE_STEPS_PER_PREFILL > 1 needs XE_SERVE_MAX_CONCURRENT >= 2" >&2; exit 1
-fi
-if [ -z "${XE_SERVE_LOOP:-}" ] && [ -n "${LOOP_DEPTH}" ] && [ "${LOOP_DEPTH}" != "0" ]; then
-  echo "XE_SERVE_LOOP_DEPTH requires XE_SERVE_LOOP" >&2; exit 1
-fi
-if [ "${NO_PREFIX_CACHE}" = "1" ] && [ -n "${PREFIX_CACHE_MB}" ]; then
-  echo "XE_SERVE_NO_PREFIX_CACHE and XE_SERVE_PREFIX_CACHE_MB are mutually exclusive" >&2; exit 1
-fi
-
-case "${KV_DTYPE}" in
-  bf16|bf16-shared|int8-shared) ;;
-  *) echo "XE_SERVE_KV_DTYPE must be bf16|bf16-shared|int8-shared, got '${KV_DTYPE}'" >&2; exit 1 ;;
-esac
-
-case "${KV_QUANT}" in
-  ""|bf16|int8) ;;
-  *) echo "XE_SERVE_KV_QUANT must be bf16|int8, got '${KV_QUANT}'" >&2; exit 1 ;;
-esac
-case "${MOE_CACHE_POLICY}" in
-  ""|global|per-layer|rrip) ;;
-  *) echo "XE_SERVE_MOE_CACHE_POLICY must be global|per-layer|rrip, got '${MOE_CACHE_POLICY}'" >&2; exit 1 ;;
-esac
 
 # Append "$@" to ARGS. Word-splitting at exec (SC2086 below) is
 # intentional, matching the values' existing handling.

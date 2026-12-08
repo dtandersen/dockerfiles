@@ -19,50 +19,43 @@
         },
         "port": {
           "type": "integer",
-          "description": "Container listen port, passed to the server as --port.",
-          "minimum": 1,
-          "maximum": 65535
+          "description": "Container listen port, passed to the server as --port."
         },
         "maxSeq": {
           "type": "integer",
-          "description": "Context length.",
-          "minimum": 1
+          "description": "Context length."
         },
         "kvDtype": {
           "type": "string",
-          "description": "KV cache dtype.",
-          "enum": ["bf16", "bf16-shared", "int8-shared"]
+          "description": "KV cache dtype."
         },
         "kvQuant": {
           "type": "string",
-          "description": "KV quant for Qwen4 MoE full-attention KV cache (v0.6.0+). Empty = bf16.",
-          "enum": ["", "bf16", "int8"]
+          "description": "KV quant for Qwen4 MoE full-attention KV cache (v0.6.0+). Empty = bf16."
         },
         "vramCap": {
           "type": "string",
-          "description": "GiB VRAM budget for the MoE expert cache planner (v0.6.0+). Empty = auto." 
+          "description": "GiB VRAM budget for the MoE expert cache planner (v0.6.0+). Empty = auto."
         },
         "moeCacheSlots": {
           "type": "string",
-          "description": "MoE expert cache slots (v0.6.0+): auto, off, or 5..512. Empty = off. tp1 only, not with loop." 
+          "description": "MoE expert cache slots (v0.6.0+): auto, off, or 5..512. Empty = off. tp1 only, not with loop."
         },
         "moeCachePolicy": {
           "type": "string",
-          "description": "MoE cache policy (v0.6.0+): global, per-layer, or rrip. Empty = global default.",
-          "enum": ["", "global", "per-layer", "rrip"]
+          "description": "MoE cache policy (v0.6.0+): global, per-layer, or rrip. Empty = global default."
         },
         "moeHostGb": {
           "type": "string",
-          "description": "Pinned host RAM in GiB or auto for the MoE expert cache (v0.6.0+). Empty = auto." 
+          "description": "Pinned host RAM in GiB or auto for the MoE expert cache (v0.6.0+). Empty = auto."
         },
         "dflashVocabMap": {
           "type": "string",
-          "description": "Qwen4 DFlash-2 vocab map (v0.6.0+). Requires dflash." 
+          "description": "Qwen4 DFlash-2 vocab map (v0.6.0+). Requires dflash."
         },
         "tp": {
           "type": "integer",
-          "description": "Tensor-parallel size, Qwen4 only.",
-          "minimum": 1
+          "description": "Tensor-parallel size, Qwen4 only."
         },
         "devices": {
           "type": "string",
@@ -78,15 +71,11 @@
         },
         "maxConcurrent": {
           "type": "integer",
-          "description": "Continuous-batching slots, Qwen4 only.",
-          "minimum": 1,
-          "maximum": 8
+          "description": "Continuous-batching slots, Qwen4 only."
         },
         "mtpK": {
           "type": "integer",
-          "description": "Built-in MTP speculative decode, Qwen4 only (0 = off).",
-          "minimum": 0,
-          "maximum": 7
+          "description": "Built-in MTP speculative decode, Qwen4 only (0 = off)."
         },
         "mtpWeights": {
           "type": "string",
@@ -94,21 +83,15 @@
         },
         "suffixDraft": {
           "type": "integer",
-          "description": "Suffix drafting, Gemma/Llama families (0 = off).",
-          "minimum": 0,
-          "maximum": 7
+          "description": "Suffix drafting, Gemma/Llama families (0 = off)."
         },
         "dspark": {
           "type": "integer",
-          "description": "Built-in DSpark, Inkling-2-Mini only (0 = off).",
-          "minimum": 0,
-          "maximum": 7
+          "description": "Built-in DSpark, Inkling-2-Mini only (0 = off)."
         },
         "prefillChunk": {
           "type": "integer",
-          "description": "Prefill chunk size, 0 = auto.",
-          "minimum": 0,
-          "maximum": 2048
+          "description": "Prefill chunk size, 0 = auto."
         },
         "decodeStepsPerPrefill": {
           "type": "string",
@@ -116,8 +99,7 @@
         },
         "device": {
           "type": "integer",
-          "description": "Level Zero device index.",
-          "minimum": 0
+          "description": "Level Zero device index."
         },
         "ngramTable": {
           "type": "string",
@@ -157,8 +139,7 @@
         },
         "maxBodyMb": {
           "type": "integer",
-          "description": "Max HTTP request body in MiB (v0.5.0+, server default 64). 0 = server default.",
-          "minimum": 0
+          "description": "Max HTTP request body in MiB (v0.5.0+, server default 64). 0 = server default."
         },
         "sseKeepAliveInterval": {
           "type": "string",
