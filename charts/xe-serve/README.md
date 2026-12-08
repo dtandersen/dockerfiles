@@ -7,10 +7,11 @@ with an OpenAI-compatible API. It is built on the TrueCharts
 
 xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`)
 of Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B,
-plus native NVFP4/MXFP8 Inkling-2-Mini. v0.7.1 enables
-Qwen3.8-Flash-Next (180B) native vision out of the box and ships a
-new 19-module kernel pack, so a v0.7.0 pack is rejected
-fail-closed — chart and image must move together. v0.7.0 fixes the
+plus native NVFP4/MXFP8 Inkling-2-Mini. v0.9.0 ships a new 0-spill
+19-module Xe2 kernel pack (and unified paged KV, on by default at
+`--max-concurrent > 1`), so an older pack is rejected fail-closed —
+chart and image must move together. v0.7.1 enables
+Qwen3.8-Flash-Next (180B) native vision out of the box. v0.7.0 fixes the
 prefix-cache cold-run / Tier-2 parity bug (upstream PR #30 / issue #34)
 and adds pipeline parallelism (`--pp`) plus interleaved decode
 (`--decode-steps-per-prefill`), both off by default. v0.6.0 added the
@@ -33,7 +34,7 @@ its kernel pack live at `/usr/local/bin/xe-serve` and
 pre-populate a checkpoint directory on the host.
 
 ```text
-ghcr.io/sergiiob/xe-serve:v0.7.1
+ghcr.io/sergiiob/xe-serve:v0.9.0
 ```
 
 ## Values
@@ -49,6 +50,7 @@ xeServe:
   tp: 1                        # Qwen4 only; one GPU per rank
   maxConcurrent: 1             # Qwen4 only, 1..8
   mtpK: 0                      # Qwen4 MTP speculative decode, 0..7
+  mtpWeights: ""               # Qwen4 MTP head file (--mtp-weights, v0.8.1+)
 ```
 
 The upstream image has no model downloader: the checkpoint
@@ -80,7 +82,10 @@ resources:
 
 The Qwen4 XeBit4 recipe (MTP + batching) sets `mtpK: 1` and
 `maxConcurrent: 8` and needs ~22 GiB of VRAM; `tp: 2` needs two
-GPUs (`gpu.intel.com/xe: 2`) and the `bf16` KV dtype. All other
+GPUs (`gpu.intel.com/xe: 2`) and the `bf16` KV dtype. `mtpWeights`
+points `--mtp-weights` at a MTP head file for existing
+pre-v0.8.1 downloads; fresh HF downloads already include the
+`1207` head in the MTP shard, so they can leave it empty. All other
 values are supplied by the TrueCharts common chart (see its
 [documentation](https://truecharts.org/common/) for `persistence`,
 `service`, `ingress`, `certificate`, `extraTpl`, and security

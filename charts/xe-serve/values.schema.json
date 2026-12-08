@@ -88,6 +88,10 @@
           "minimum": 0,
           "maximum": 7
         },
+        "mtpWeights": {
+          "type": "string",
+          "description": "MTP head weights file for --mtp-weights (Qwen4 only, v0.8.1+). Empty = built-in head."
+        },
         "suffixDraft": {
           "type": "integer",
           "description": "Suffix drafting, Gemma/Llama families (0 = off).",

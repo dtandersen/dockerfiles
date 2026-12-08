@@ -14,6 +14,7 @@ tests:
         moeCacheSlots: auto
         moeHostGb: "28"
         mtpK: 1
+        mtpWeights: /data/model/qwen4_mtp_1207_xebit4.safetensors
         maxConcurrent: 8
         vision: "1"
         noThink: true
@@ -25,7 +26,7 @@ tests:
           of: Deployment
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/sergiiob/xe-serve:v0.7.1
+          value: ghcr.io/sergiiob/xe-serve:v0.9.0
       - equal:
           path: spec.template.spec.containers[0].command[0]
           value: /bin/sh
@@ -34,7 +35,7 @@ tests:
           value: -c
       - equal:
           path: spec.template.spec.containers[0].command[2]
-          value: "exec /usr/local/bin/xe-serve serve --model /data/model --host 0.0.0.0 --port 8000 --kernels /opt/xe-serve/kernels --max-seq 16384 --kv-dtype bf16 --tp 1 --max-concurrent 8 --device 0 --mtp-k 1 --kv-quant int8 --moe-cache-slots auto --moe-host-gb 28 --vision --no-think\n"
+          value: "exec /usr/local/bin/xe-serve serve --model /data/model --host 0.0.0.0 --port 8000 --kernels /opt/xe-serve/kernels --max-seq 16384 --kv-dtype bf16 --tp 1 --max-concurrent 8 --device 0 --mtp-k 1 --mtp-weights /data/model/qwen4_mtp_1207_xebit4.safetensors --kv-quant int8 --moe-cache-slots auto --moe-host-gb 28 --vision --no-think\n"
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet.path
           value: /health
