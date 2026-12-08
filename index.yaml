@@ -197,6 +197,34 @@ entries:
     version: 0.0.7
   xe-serve:
   - apiVersion: v2
+    appVersion: 0.9.0
+    created: "2026-12-08T00:27:57.811993287Z"
+    dependencies:
+    - name: common
+      repository: oci://oci.trueforge.org/truecharts
+      version: 29.14.2
+    description: xe-serve - native Level Zero LLM inference server for Intel Arc Xe2
+      with an OpenAI-compatible API
+    digest: cd0dfcfd779415aa114bf8a6668f88c40e0b2cdd9b5dbf5147601ec818c92330
+    home: https://github.com/SergiioB/xe-serve
+    keywords:
+    - xe-serve
+    - llm
+    - inference
+    - openai
+    - intel
+    - xe2
+    - level-zero
+    maintainers:
+    - name: dtandersen
+    name: xe-serve
+    sources:
+    - https://github.com/SergiioB/xe-serve
+    type: application
+    urls:
+    - https://github.com/dtandersen/dockerfiles/releases/download/xe-serve-0.1.7/xe-serve-0.1.7.tgz
+    version: 0.1.7
+  - apiVersion: v2
     appVersion: 0.7.1
     created: "2026-12-07T09:19:21.501955457Z"
     dependencies:
@@ -423,4 +451,4 @@ entries:
     urls:
     - https://github.com/dtandersen/dockerfiles/releases/download/xestrata-0.1.1/xestrata-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-07T09:19:21.501972353Z"
+generated: "2026-12-08T00:27:57.812011625Z"
