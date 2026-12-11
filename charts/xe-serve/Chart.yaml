@@ -2,8 +2,8 @@ apiVersion: v2
 name: xe-serve
 description: xe-serve - native Level Zero LLM inference server for Intel Arc Xe2 with an OpenAI-compatible API
 type: application
-version: 0.1.9
-appVersion: "0.11.0"
+version: 0.1.10
+appVersion: "0.14.0"
 home: https://github.com/SergiioB/xe-serve
 keywords:
   - xe-serve
