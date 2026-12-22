@@ -2,7 +2,7 @@ apiVersion: v2
 name: csi-iscsi
 description: Kubernetes iSCSI CSI node driver (iscsi.csi.k8s.io) for pre-existing LUNs
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "v0.1.0-763-gd49bca7"
 home: https://github.com/kubernetes-csi/csi-driver-iscsi
 keywords:

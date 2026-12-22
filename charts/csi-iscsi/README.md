@@ -17,7 +17,10 @@ so deployments pin the canary by carrying the digest in the tag:
 
 The plugin execs the `iscsiadm` bundled in its own image (upstream
 installs `open-iscsi` there), so there is no host `chroot` wrapper
-ConfigMap as in upstream's manifests. Common quirks to expect in the
+ConfigMap as in upstream's manifests. The plugin container also mounts
+the host's `/lib/modules` read-only: the image has no modules for the
+host kernel, and `iscsiadm` auto-loads the `iscsi_tcp` transport via
+kmod at login, which fails when the transport is not already loaded. Common quirks to expect in the
 render: fixed env (`TZ`, `UMASK`, PUID group) on every container, pod
 `securityContext` (`fsGroup: 0` here, to match the root-owned hostPath
 dirs), and no `containerPort` for healthz — with no Service, common

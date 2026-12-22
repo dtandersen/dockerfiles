@@ -200,6 +200,18 @@ persistence:
     hostPath: /dev
     hostPathType: Directory
     mountPath: /dev
+  # The plugin image ships no kernel modules for the host kernel, and
+  # iscsiadm auto-loads the iscsi_tcp transport via kmod at login. On
+  # hosts where the transport is not already loaded, that fails with
+  # "Could not scan /sys/class/iscsi_transport" unless the host's
+  # modules are visible at the same path. Main container only.
+  host-modules:
+    enabled: true
+    type: hostPath
+    hostPath: /lib/modules
+    hostPathType: Directory
+    mountPath: /lib/modules
+    readOnly: true
   iscsi-csi-run-dir:
     enabled: true
     type: hostPath
