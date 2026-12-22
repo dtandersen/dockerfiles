@@ -2,9 +2,10 @@
 # TrueCharts common renders the DaemonSet (see templates/common.yaml);
 # templates/csi-driver.yaml is the one object common cannot express.
 # Versions track upstream's deploy/csi-iscsi-node.yaml sidecars.
-# The plugin execs the `iscsiadm` bundled in its own image (upstream
-# installs open-iscsi there); there is deliberately no host chroot
-# wrapper ConfigMap like upstream's.
+# Like upstream, /sbin/iscsiadm in the plugin container is a chroot
+# wrapper (see configmap below) that execs the node's own iscsiadm:
+# sessions, the initiator name and iscsid live on the host, so every
+# node needs open-iscsi installed (iscsiadm, iscsid, udev).
 
 # Primary container image (the CSI node plugin). Common's imageSelector
 # renders repository:tag with no digest field, so pin upstream's rolling
@@ -166,6 +167,26 @@ workload:
             startup:
               enabled: false
 
+# Upstream's configmap-csi-iscsiadm decoder shim, rendered by common
+# as a ConfigMap and mounted over /sbin/iscsiadm above.
+configmap:
+  iscsiadm:
+    enabled: true
+    data:
+      iscsiadm: |
+        #!/bin/sh
+        if [ -x /host/sbin/iscsiadm ]; then
+          exec chroot /host /sbin/iscsiadm "$@"
+        elif [ -x /host/usr/local/sbin/iscsiadm ]; then
+          exec chroot /host /usr/local/sbin/iscsiadm "$@"
+        elif [ -x /host/bin/iscsiadm ]; then
+          exec chroot /host /bin/iscsiadm "$@"
+        elif [ -x /host/usr/local/bin/iscsiadm ]; then
+          exec chroot /host /usr/local/bin/iscsiadm "$@"
+        else
+          exec chroot /host iscsiadm "$@"
+        fi
+
 # Common mounts persistence entries by targetSelector: the primary
 # (main) container gets unselected entries, targetSelectAll mounts
 # everywhere, and other containers need an explicit selector.
@@ -200,17 +221,24 @@ persistence:
     hostPath: /dev
     hostPathType: Directory
     mountPath: /dev
-  # The plugin image ships no kernel modules for the host kernel, and
-  # iscsiadm auto-loads the iscsi_tcp transport via kmod at login. On
-  # hosts where the transport is not already loaded, that fails with
-  # "Could not scan /sys/class/iscsi_transport" unless the host's
-  # modules are visible at the same path. Main container only.
-  host-modules:
+  # Host root, mounted only so the iscsiadm chroot wrapper below can
+  # exec the node's own binary (and see its /lib/modules, node records
+  # and iscsid). Main container only, as upstream.
+  host-root:
     enabled: true
     type: hostPath
-    hostPath: /lib/modules
+    hostPath: /
     hostPathType: Directory
-    mountPath: /lib/modules
+    mountPath: /host
+    mountPropagation: HostToContainer
+  # Shadows the image's /sbin/iscsiadm with upstream's wrapper script.
+  chroot-iscsiadm:
+    enabled: true
+    type: configmap
+    objectName: iscsiadm
+    defaultMode: "0555"
+    mountPath: /sbin/iscsiadm
+    subPath: iscsiadm
     readOnly: true
   iscsi-csi-run-dir:
     enabled: true
