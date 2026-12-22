@@ -1,5 +1,30 @@
 apiVersion: v1
 entries:
+  csi-iscsi:
+  - apiVersion: v2
+    appVersion: v0.1.0-763-gd49bca7
+    created: "2026-12-22T22:17:36.660679596Z"
+    dependencies:
+    - name: common
+      repository: oci://oci.trueforge.org/truecharts
+      version: 29.14.2
+    description: Kubernetes iSCSI CSI node driver (iscsi.csi.k8s.io) for pre-existing
+      LUNs
+    digest: ae4f1de3f80a8343057b2f6ea57d4e326677297be1b7de92b96164ea4b5c6b90
+    home: https://github.com/kubernetes-csi/csi-driver-iscsi
+    keywords:
+    - csi
+    - iscsi
+    - storage
+    maintainers:
+    - name: dtandersen
+    name: csi-iscsi
+    sources:
+    - https://github.com/kubernetes-csi/csi-driver-iscsi
+    type: application
+    urls:
+    - https://github.com/dtandersen/dockerfiles/releases/download/csi-iscsi-0.1.0/csi-iscsi-0.1.0.tgz
+    version: 0.1.0
   gickup:
   - apiVersion: v2
     appVersion: 0.10.47
@@ -535,4 +560,4 @@ entries:
     urls:
     - https://github.com/dtandersen/dockerfiles/releases/download/xestrata-0.1.1/xestrata-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-11T03:54:06.276247955Z"
+generated: "2026-12-22T22:17:36.660707808Z"
