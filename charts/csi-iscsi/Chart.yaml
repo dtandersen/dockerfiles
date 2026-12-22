@@ -1,0 +1,24 @@
+apiVersion: v2
+name: csi-iscsi
+description: Kubernetes iSCSI CSI node driver (iscsi.csi.k8s.io) for pre-existing LUNs
+type: application
+version: 0.1.0
+appVersion: "v0.1.0-763-gd49bca7"
+home: https://github.com/kubernetes-csi/csi-driver-iscsi
+keywords:
+  - csi
+  - iscsi
+  - storage
+maintainers:
+  - name: dtandersen
+sources:
+  - https://github.com/kubernetes-csi/csi-driver-iscsi
+dependencies:
+  - name: common
+    version: 29.14.2
+    repository: oci://oci.trueforge.org/truecharts
+    condition: ""
+    alias: ""
+    tags: []
+    import-values: []
+deprecated: false

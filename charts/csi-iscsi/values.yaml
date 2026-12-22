@@ -1,0 +1,220 @@
+# Default values for csi-iscsi.
+# TrueCharts common renders the DaemonSet (see templates/common.yaml);
+# templates/csi-driver.yaml is the one object common cannot express.
+# Versions track upstream's deploy/csi-iscsi-node.yaml sidecars.
+# The plugin execs the `iscsiadm` bundled in its own image (upstream
+# installs open-iscsi there); there is deliberately no host chroot
+# wrapper ConfigMap like upstream's.
+
+# Primary container image (the CSI node plugin). Common's imageSelector
+# renders repository:tag with no digest field, so pin upstream's rolling
+# canary by carrying the digest in the tag in the deploying values:
+# tag: "canary@sha256:<digest>". The chart default stays a plain tag.
+image:
+  repository: gcr.io/k8s-staging-sig-storage/iscsiplugin
+  tag: canary
+  pullPolicy: IfNotPresent
+
+livenessProbeImage:
+  repository: registry.k8s.io/sig-storage/livenessprobe
+  tag: v2.20.0
+  pullPolicy: IfNotPresent
+
+registrarImage:
+  repository: registry.k8s.io/sig-storage/csi-node-driver-registrar
+  tag: v2.18.0
+  pullPolicy: IfNotPresent
+
+# No Service: the healthz endpoint is consumed only by the kubelet
+# liveness probe on the host network namespace (port 29753).
+service:
+  main:
+    enabled: false
+
+# All three containers run as root with a writable rootfs, as upstream:
+# registrar needs write access to its hostPath registration dir, and
+# privileged removes the point of readOnlyRootFilesystem.
+# fsGroup 0 matches the root-owned hostPath dirs this pod mounts.
+securityContext:
+  pod:
+    fsGroup: 0
+    fsGroupChangePolicy: OnRootMismatch
+
+# Global resources merged under each container's resources below; the
+# per-container limits win. cpu: 0 omits the cpu limit (common's
+# template skips empty values), overriding common's default 1500m.
+resources:
+  requests:
+    cpu: 10m
+    memory: 20Mi
+  limits:
+    cpu: 0
+    memory: 100Mi
+
+workload:
+  main:
+    enabled: true
+    primary: true
+    type: DaemonSet
+    strategy: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+    revisionHistoryLimit: 10
+    podSpec:
+      # Common derives dnsPolicy ClusterFirstWithHostNet from hostNetwork.
+      hostNetwork: true
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        kubernetes.io/os: linux
+      containers:
+        main:
+          enabled: true
+          primary: true
+          imageSelector: image
+          args:
+            - "--nodeid=$(NODE_ID)"
+            - "--endpoint=$(CSI_ENDPOINT)"
+            - "--v=5"
+          env:
+            NODE_ID:
+              fieldRef:
+                fieldPath: spec.nodeName
+            CSI_ENDPOINT: "unix:///csi/csi.sock"
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            readOnlyRootFilesystem: false
+            privileged: true
+            capabilities:
+              add:
+                - SYS_ADMIN
+              disableS6Caps: true
+          resources:
+            limits:
+              memory: 300Mi
+          # Numeric port: with no Service, common renders no containerPort.
+          probes:
+            liveness:
+              enabled: true
+              type: http
+              port: 29753
+              path: /healthz
+              spec:
+                initialDelaySeconds: 30
+                timeoutSeconds: 10
+                periodSeconds: 30
+                failureThreshold: 5
+            readiness:
+              enabled: false
+            startup:
+              enabled: false
+        livenessprobe:
+          enabled: true
+          primary: false
+          imageSelector: livenessProbeImage
+          args:
+            - --csi-address=/csi/csi.sock
+            - --probe-timeout=3s
+            - --health-port=29753
+            - --v=2
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              disableS6Caps: true
+          resources:
+            limits:
+              memory: 100Mi
+          probes:
+            liveness:
+              enabled: false
+            readiness:
+              enabled: false
+            startup:
+              enabled: false
+        registrar:
+          enabled: true
+          primary: false
+          imageSelector: registrarImage
+          args:
+            - --v=2
+            - --csi-address=/csi/csi.sock
+            - --kubelet-registration-path=/var/lib/kubelet/plugins/iscsi.csi.k8s.io/csi.sock
+          env:
+            KUBE_NODE_NAME:
+              fieldRef:
+                fieldPath: spec.nodeName
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            readOnlyRootFilesystem: false
+            privileged: true
+            capabilities:
+              disableS6Caps: true
+          resources:
+            limits:
+              memory: 200Mi
+          probes:
+            liveness:
+              enabled: false
+            readiness:
+              enabled: false
+            startup:
+              enabled: false
+
+# Common mounts persistence entries by targetSelector: the primary
+# (main) container gets unselected entries, targetSelectAll mounts
+# everywhere, and other containers need an explicit selector.
+persistence:
+  socket-dir:
+    enabled: true
+    type: hostPath
+    hostPath: /var/lib/kubelet/plugins/iscsi.csi.k8s.io
+    hostPathType: DirectoryOrCreate
+    mountPath: /csi
+    targetSelectAll: true
+  registration-dir:
+    enabled: true
+    type: hostPath
+    hostPath: /var/lib/kubelet/plugins_registry
+    hostPathType: DirectoryOrCreate
+    mountPath: /registration
+    targetSelector:
+      main:
+        registrar:
+          mountPath: /registration
+  mountpoint-dir:
+    enabled: true
+    type: hostPath
+    hostPath: /var/lib/kubelet/
+    hostPathType: DirectoryOrCreate
+    mountPath: /var/lib/kubelet/
+    mountPropagation: Bidirectional
+  host-dev:
+    enabled: true
+    type: hostPath
+    hostPath: /dev
+    hostPathType: Directory
+    mountPath: /dev
+  iscsi-csi-run-dir:
+    enabled: true
+    type: hostPath
+    hostPath: /var/run/iscsi.csi.k8s.io
+    hostPathType: DirectoryOrCreate
+    mountPath: /var/run/iscsi.csi.k8s.io
+  # Common's default scratch mounts; upstream's plugin mounts none of
+  # these (its /var/run/iscsi.csi.k8s.io entry above is a hostPath).
+  shared:
+    enabled: false
+  varlogs:
+    enabled: false
+  varrun:
+    enabled: false
+  tmp:
+    enabled: false
+  devshm:
+    enabled: false
