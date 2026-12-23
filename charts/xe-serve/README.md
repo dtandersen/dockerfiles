@@ -7,7 +7,9 @@ with an OpenAI-compatible API. It is built on the TrueCharts
 
 xe-serve runs XeBit checkpoints (`XeBit4` / `XeBit3.6m` / `XeBit3`)
 of Qwen4-35B-A3B, Qwen3.8-27B, Gemma-4-26B-A4B, and Nanbeige4.3-33B,
-plus native NVFP4/MXFP8 Inkling-2-Mini. v0.14.0 ships a new
+plus native NVFP4/MXFP8 Inkling-2-Mini and Muse Glimmer 1.5 30B
+(native INT4 `fractional_q4` / EXL3, DFlash-2 assistant with
+multi-slot continuous batching, v0.19.0+). v0.14.0 ships a new
 26-module Xe2 kernel pack (78 files); v0.11.0 added
 opt-in ManifoldKV (`manifold_2b|3b|4b|5b`); v0.9.0 added unified
 paged KV, on by default at
@@ -36,7 +38,7 @@ its kernel pack live at `/usr/local/bin/xe-serve` and
 pre-populate a checkpoint directory on the host.
 
 ```text
-ghcr.io/sergiiob/xe-serve:v0.14.0
+ghcr.io/sergiiob/xe-serve:v0.19.0
 ```
 
 ## Values
@@ -50,7 +52,7 @@ xeServe:
   maxSeq: 32768
   kvDtype: bf16                # bf16|bf16-shared|int8-shared
   tp: 1                        # Qwen4 only; one GPU per rank
-  maxConcurrent: 1             # Qwen4 only (upper bound is the binary's)
+  maxConcurrent: 1             # slots; Qwen4 1..8, Muse 1..32 (upper bound is the binary's)
   mtpK: 0                      # Qwen4 MTP speculative decode (0 = off; upper bound is the binary's)
   mtpWeights: ""               # Qwen4 MTP head file (--mtp-weights, v0.8.1+)
 ```
@@ -114,4 +116,6 @@ releases:
 
 - xe-serve: <https://github.com/SergiioB/xe-serve>
 - Qwen4-35B-A3B XeBit4: <https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4>
+- Muse Glimmer 1.5 30B INT4: <https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4>
+- Muse Glimmer 1.5 DFlash-2 assistant: <https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant>
 - TrueCharts common: <https://truecharts.org/common/>
